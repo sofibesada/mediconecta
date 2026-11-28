@@ -238,12 +238,24 @@ jobs:
           open('target/zap/openapi.json', 'w').write(json.dumps(d))"
           docker run --rm --network host -v "$PWD/target/zap:/zap/wrk:rw" zaproxy/zap-stable:2.16.1             zap-api-scan.py -t /zap/wrk/openapi.json -f openapi -I -J api.json -r api.html             -z "-config replacer.full_list(0).description=token -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer\ $TOKEN -config scanner.maxScanDurationInMins=12"
           python3 scripts/ci/zap-resumen.py target/zap/api.json "Activo autenticado sobre la API" >> "$GITHUB_STEP_SUMMARY"
+      - name: Pruebas de contrato REST (Schemathesis contra el OpenAPI)
+        # Genera pedidos validos e invalidos para cada operacion de /openapi y verifica: ninguna
+        # respuesta 5xx, el Content-Type documentado y el cuerpo segun el esquema publicado.
+        run: |
+          set -o pipefail
+          mkdir -p target/contrato && chmod a+w target/contrato
+          cp target/zap/openapi.json target/contrato/openapi.json
+          TOKEN=$(curl -s -H 'Content-Type: application/json'             -d "{\"nombre\":\"Paciente Contrato\",\"email\":\"contrato_${{ github.run_id }}@test.local\",\"password\":\"Prueba1234\"}"             http://localhost:8080/mediconecta/api/usuarios | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+          echo "::add-mask::$TOKEN"
+          docker run --rm --network host -v "$PWD/target/contrato:/w:rw" schemathesis/schemathesis:4.33.1 run /w/openapi.json             --url https://localhost:8443 --tls-verify false -H "Authorization: Bearer $TOKEN"             --checks not_a_server_error,content_type_conformance,response_schema_conformance             --include-path-regex "^/mediconecta/api" -n 20 --workers 4 --report junit --report-dir /w | tee target/contrato/salida.txt
       - name: Reportes de ZAP
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: seguridad-zap
-          path: target/zap/
+          name: seguridad-zap-y-contrato
+          path: |
+            target/zap/
+            target/contrato/
       - name: Bajar el sistema
         if: always()
         run: docker compose down -v
