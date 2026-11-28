@@ -1,4 +1,5 @@
-# Integracion continua: en cada push y pull request a main.
+# Integracion continua: en cada push y pull request a main, y al crear un tag de version (v*,
+# por ejemplo v1.0-final), para que el commit entregado tenga su propia corrida en verde.
 #   1. secretos   gitleaks revisa TODO el historial (no puede haber claves en el repo)
 #   2. build      compila y corre las pruebas unitarias del backend (con reporte de cobertura)
 #      mutacion   PIT sobre la capa de dominio: el build falla si el mutation score baja de 60 %
@@ -6,7 +7,7 @@
 #   3. api        levanta el sistema completo con Docker Compose y corre las pruebas de la API,
 #                 las de punta a punta (Playwright) y Lighthouse de accesibilidad
 #      seguridad  Trivy (dependencias sin CVE criticas ni altas) y OWASP ZAP baseline + activo autenticado
-#      carga      k6, 50 usuarios durante 5 minutos (solo a mano, con "Run workflow")
+#      carga      k6, 50 usuarios durante 5 minutos (p95 < 500 ms, menos de 1 % de errores)
 #      estabilidad todas las suites 3 veces seguidas (solo a mano, con "Run workflow")
 #   4. sonar      analisis estatico en SonarCloud (solo si esta cargado el secreto SONAR_TOKEN)
 name: CI
@@ -14,6 +15,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -262,9 +264,8 @@ jobs:
         run: docker compose down -v
 
   carga:
-    # Solo a mano (Actions > CI > Run workflow): 50 usuarios durante 5 minutos. En un runner
-    # compartido de 2 nucleos los tiempos son peores que en una maquina de verdad.
-    if: github.event_name == 'workflow_dispatch'
+    # En cada corrida: 50 usuarios durante 5 minutos. En un runner compartido de 2 nucleos los
+    # tiempos son peores que en una maquina de verdad, asi que si pasa aca, pasa en la demo.
     name: Prueba de carga (k6)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -357,7 +358,8 @@ jobs:
           cache: maven
       - name: Sonar
         if: env.SONAR_TOKEN != ''
-        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.qualitygate.wait=true
+        # En un tag se analiza como main (es el mismo commit) y no como una rama nueva.
+        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.qualitygate.wait=true ${{ startsWith(github.ref, 'refs/tags/') && '-Dsonar.branch.name=main' || '' }}
       - name: Sin SONAR_TOKEN
         if: env.SONAR_TOKEN == ''
         run: echo "::warning::Falta el secreto SONAR_TOKEN; el analisis lo hace por ahora el Analisis automatico de SonarCloud."
