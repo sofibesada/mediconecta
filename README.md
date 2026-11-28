@@ -247,6 +247,10 @@ mvn test-compile org.pitest:pitest-maven:mutationCoverage
 mvn test -Dapi.base=http://localhost:8080/mediconecta/api \
   -Dadmin.email=admin@mediconecta.com -Dadmin.password=admin1234
 
+# Carga (k6): 50 usuarios durante 5 minutos sobre los 3 endpoints criticos; resumen en carga/resultados/
+docker run --rm -i --network host -v "$PWD/carga:/carga" grafana/k6:0.55.0 run /carga/mediconecta.js
+#   (en Windows/Mac: sin --network host y con -e BASE=https://host.docker.internal:8443/mediconecta/api)
+
 # Frontend (Vitest) y punta a punta (Playwright, contra https://localhost:8443)
 cd frontend && npm test
 cd e2e && npx playwright test          # --headed para ver el navegador

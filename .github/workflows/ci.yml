@@ -6,6 +6,7 @@
 #   3. api        levanta el sistema completo con Docker Compose y corre las pruebas de la API,
 #                 las de punta a punta (Playwright) y Lighthouse de accesibilidad
 #      seguridad  Trivy (dependencias sin CVE criticas ni altas) y OWASP ZAP baseline + activo autenticado
+#      carga      k6, 50 usuarios durante 5 minutos (solo a mano, con "Run workflow")
 #   4. sonar      analisis estatico en SonarCloud (solo si esta cargado el secreto SONAR_TOKEN)
 name: CI
 
@@ -243,6 +244,37 @@ jobs:
         with:
           name: seguridad-zap
           path: target/zap/
+      - name: Bajar el sistema
+        if: always()
+        run: docker compose down -v
+
+  carga:
+    # Solo a mano (Actions > CI > Run workflow): 50 usuarios durante 5 minutos. En un runner
+    # compartido de 2 nucleos los tiempos son peores que en una maquina de verdad.
+    if: github.event_name == 'workflow_dispatch'
+    name: Prueba de carga (k6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Secretos de esta corrida
+        run: |
+          echo "ARTEMIS_PUB_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "ARTEMIS_CON_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "MEDICONECTA_CLAVE_DATOS=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Levantar el sistema (docker compose)
+        run: docker compose up --build -d --wait --wait-timeout 600
+      - name: k6 (p95 < 500 ms y menos de 1 % de errores)
+        run: |
+          mkdir -p carga/resultados && chmod a+w carga/resultados
+          docker run --rm --network host -v "$PWD/carga:/carga" grafana/k6:0.55.0 run --quiet /carga/mediconecta.js
+          cat carga/resultados/resumen.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Reporte de carga
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carga-k6
+          path: carga/resultados/
       - name: Bajar el sistema
         if: always()
         run: docker compose down -v

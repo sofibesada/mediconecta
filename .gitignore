@@ -42,3 +42,6 @@ build/
 
 # Respaldos de la base (cifrados, pero no van al repositorio)
 respaldos/
+
+# Resultados de la prueba de carga (k6)
+carga/resultados/
