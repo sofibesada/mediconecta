@@ -25,7 +25,12 @@ public class MigracionCifradoService {
     /** Devuelve cuantos valores cifro. Sin clave configurada falla antes de tocar la base. */
     @PermitAll
     public int cifrarDatosExistentes() {
-        return cifrarCon(CifradoDatos.configurado());
+        return cifrarDatosExistentes(CifradoDatos::configurado);
+    }
+
+    /** La clave se obtiene ANTES de tocar la base: sin clave, falla sin cambiar nada. */
+    int cifrarDatosExistentes(java.util.function.Supplier<CifradoDatos> clave) {
+        return cifrarCon(clave.get());
     }
 
     /** Sin estado en el EJB (se comparte entre pedidos): el cifrador llega como parametro. */

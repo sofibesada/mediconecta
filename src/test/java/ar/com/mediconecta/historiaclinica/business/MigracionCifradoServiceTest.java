@@ -63,16 +63,12 @@ class MigracionCifradoServiceTest {
 
     @Test
     void sinClaveConfiguradaNoTocaLaBase() {
-        // En las pruebas no hay MEDICONECTA_CLAVE_DATOS: si otra prueba la configuro antes,
-        // esta no aplica.
-        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("mediconecta.datos.clave") == null
-                && System.getenv("MEDICONECTA_CLAVE_DATOS") == null);
-        try {
-            service.cifrarDatosExistentes();
-        } catch (IllegalStateException e) {
-            verify(repository, never()).ampliarColumnas();
-            return;
-        }
-        // Si el cifrador ya estaba cargado por otra prueba de esta corrida, no hay nada que verificar.
+        // "Sin clave" se simula con el proveedor de la clave, sin depender de las variables de
+        // entorno de la máquina (antes la prueba se omitía donde MEDICONECTA_CLAVE_DATOS existía).
+        IllegalStateException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.cifrarDatosExistentes(() -> CifradoDatos.desdeBase64(null)));
+        org.junit.jupiter.api.Assertions.assertTrue(e.getMessage().contains("MEDICONECTA_CLAVE_DATOS"), e.getMessage());
+        verify(repository, never()).ampliarColumnas();
+        verify(repository, never()).actualizar(any(), any());
     }
 }

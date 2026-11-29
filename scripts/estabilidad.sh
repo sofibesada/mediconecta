@@ -41,9 +41,9 @@ for n in $(seq 1 "$RONDAS"); do
   logs=$!
 
   # Backend: unitarias + API + seguridad + reprueba de pagos + resiliencia + contrato SOAP.
-  # Sin MEDICONECTA_CLAVE_DATOS en este proceso: MigracionCifradoServiceTest prueba justamente el
-  # caso sin clave (el servidor la tiene en su propio entorno).
-  env -u MEDICONECTA_CLAVE_DATOS mvn -B test -Djacoco.skip=true -Dapi.base="$API" \
+  # Con el mismo entorno que el sistema: las pruebas de resiliencia y pagos usan docker compose,
+  # que necesita sus variables.
+  mvn -B test -Djacoco.skip=true -Dapi.base="$API" \
     -Dadmin.email=admin@mediconecta.com -Dadmin.password="$ADMIN_PASSWORD" \
     -Dwildfly.log="$dir/app.log" > "$dir/maven.log" 2>&1
   maven=$?
