@@ -274,6 +274,34 @@ class IntegracionApiTest {
     }
 
     @Test
+    void int06e_ochoPagosSimultaneos_conClavesDistintas_yConLaMisma_cobranUnaSolaVez() throws Exception {
+        for (boolean mismaClave : new boolean[] {false, true}) {
+            long turno = turnoConfirmado();
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+            List<Integer> obtenidos = new java.util.ArrayList<>();
+            try {
+                List<java.util.concurrent.Future<Integer>> codigos = new java.util.ArrayList<>();
+                for (int i = 0; i < 8; i++) {
+                    String clave = "int06e-" + turno + "-" + (mismaClave ? "unica" : String.valueOf(i));
+                    codigos.add(pool.submit(() -> con(tokenPaciente).header("Idempotency-Key", clave)
+                            .body(json(tarjeta(turno, "4111111111111111", "123"))).post("/pagos").statusCode()));
+                }
+                for (java.util.concurrent.Future<Integer> f : codigos) {
+                    obtenidos.add(f.get(30, java.util.concurrent.TimeUnit.SECONDS));
+                }
+            } finally {
+                pool.shutdown();
+            }
+            // Con la misma clave, los repetidos devuelven el mismo resultado (200/201) o 409 si llegan
+            // mientras el primero está en curso; con claves distintas, 409. Nunca un segundo cobro.
+            assertTrue(obtenidos.stream().allMatch(c -> c == 200 || c == 201 || c == 409), "códigos: " + obtenidos);
+            List<String> estados = con(tokenPaciente).get("/pagos/turno/" + turno).jsonPath().getList("estado");
+            assertEquals(1, estados.stream().filter("APROBADO"::equals).count(),
+                    (mismaClave ? "misma clave" : "claves distintas") + " -> pagos: " + estados + ", códigos: " + obtenidos);
+        }
+    }
+
+    @Test
     void int06c_laMismaClaveDeDosPacientesNoCruzaLosPagos() {
         String clave = "int06c-" + System.nanoTime();
         long turnoA = turnoConfirmado();

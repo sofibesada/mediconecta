@@ -47,6 +47,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Pruebas del control de estabilidad (no puede dar verde sin evidencia)
+        run: python3 scripts/ci/test_estabilidad_comparar.py
       - name: mvn verify
         run: mvn -B verify
       - name: Resumen de cobertura del backend
@@ -359,7 +361,21 @@ jobs:
       - name: Sonar
         if: env.SONAR_TOKEN != ''
         # En un tag se analiza como main (es el mismo commit) y no como una rama nueva.
-        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.qualitygate.wait=true ${{ startsWith(github.ref, 'refs/tags/') && '-Dsonar.branch.name=main' || '' }}
+        # Maven Central a veces responde 429 (Too Many Requests) al bajar el plugin de Sonar: el
+        # resolver reintenta esos códigos y, si igual falla la descarga, se reintenta el paso. Un
+        # Quality Gate rechazado no se reintenta.
+        run: |
+          set +e
+          for intento in 1 2 3; do
+            mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.qualitygate.wait=true \
+              -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 \
+              ${{ startsWith(github.ref, 'refs/tags/') && '-Dsonar.branch.name=main' || '' }} 2>&1 | tee sonar.log
+            [ "${PIPESTATUS[0]}" -eq 0 ] && exit 0
+            grep -qE "status code: (429|503)|Could not transfer artifact" sonar.log || exit 1
+            echo "::warning::Maven Central no respondió (intento $intento de 3); se reintenta en 60 s"
+            sleep 60
+          done
+          exit 1
       - name: Sin SONAR_TOKEN
         if: env.SONAR_TOKEN == ''
         run: echo "::warning::Falta el secreto SONAR_TOKEN; el analisis lo hace por ahora el Analisis automatico de SonarCloud."

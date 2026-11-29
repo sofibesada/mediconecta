@@ -428,6 +428,74 @@ class SeguridadApiTest {
     // ------------------------------------------------------------------ Fuerza bruta en el login
 
     @Test
+    void sec04i_losPagosDeUnTurnoAjeno_noSeVen_igualQueInexistente() {
+        Response ajeno = con(pacienteB.token()).get("/pagos/turno/" + turnoDeA);
+        Response inexistente = con(pacienteB.token()).get("/pagos/turno/" + ID_INEXISTENTE);
+        evidencia("SEC-04", "B consulta los pagos del turno de A", "GET /pagos/turno/{turno de A} con token de B",
+                "403 o 404 sin datos, igual que un turno inexistente", ajeno, "inexistente: " + inexistente.statusCode());
+        assertTrue(ajeno.statusCode() == 403 || ajeno.statusCode() == 404, "código " + ajeno.statusCode());
+        assertEquals(inexistente.statusCode(), ajeno.statusCode());
+        assertSinDatos(ajeno);
+    }
+
+    @Test
+    void sec04j_noSePuedePagarNiCancelarElTurnoDeOtro() {
+        Response pago = con(pacienteB.token()).header("Idempotency-Key", "sec04j-" + System.nanoTime())
+                .body(json(Map.of("turnoId", turnoDeA, "numero", "4111111111111111", "vencimiento", "12/30", "cvv", "123", "titular", "B")))
+                .post("/pagos");
+        Response cancelar = con(pacienteB.token()).delete("/turnos/" + turnoDeA);
+        evidencia("SEC-04", "B intenta pagar y cancelar el turno de A", "POST /pagos y DELETE /turnos/{turno de A} con token de B",
+                "403 o 404; el turno de A sigue CONFIRMADO y sin pagos", pago, "cancelar: " + cancelar.statusCode());
+        assertTrue(pago.statusCode() == 403 || pago.statusCode() == 404, "pago: " + pago.statusCode());
+        assertEquals(404, cancelar.statusCode());
+        assertEquals("CONFIRMADO", con(pacienteA.token()).get("/turnos/" + turnoDeA).then().statusCode(200).extract().path("estado"));
+        assertTrue(con(pacienteA.token()).get("/pagos/turno/" + turnoDeA).then().statusCode(200).extract().jsonPath().getList("$").isEmpty(),
+                "el turno de A no tiene que tener pagos");
+    }
+
+    @Test
+    void sec03f_permisosPorRol_pacienteNoPublica_profesionalNoAdministra() {
+        int antes = turnosDelProfesional();
+        Response publicar = con(pacienteA.token()).body(json(Map.of("fechaHora", LocalDateTime.now().plusDays(60).withNano(0).format(ISO))))
+                .post("/turnos");
+        Response admin = con(profesional.token()).get("/admin/usuarios");
+        Response alta = con(profesional.token())
+                .body(json(Map.of("nombre", "Dr. Trucho", "email", "trucho_" + System.nanoTime() + "@test.local", "passwordTemporal", "temp1234")))
+                .post("/admin/profesionales");
+        evidencia("SEC-03", "Paciente publica un horario; profesional usa funciones de administrador",
+                "POST /turnos (paciente), GET /admin/usuarios y POST /admin/profesionales (profesional)", "403 en los tres", publicar,
+                "admin/usuarios: " + admin.statusCode() + ", admin/profesionales: " + alta.statusCode());
+        assertEquals(403, publicar.statusCode());
+        assertEquals(403, admin.statusCode());
+        assertEquals(403, alta.statusCode());
+        assertEquals(antes, turnosDelProfesional());
+    }
+
+    @Test
+    void secFbB_intentosSimultaneos_noSuperanElLimite() throws Exception {
+        String email = "sec_fbb_" + System.currentTimeMillis() + "@test.local";
+        registrar("Paciente Simultaneos", email);
+        String intentoFallido = json(Map.of("email", email, "password", "incorrecta"));
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(12);
+        List<Integer> codigos = new java.util.ArrayList<>();
+        try {
+            List<java.util.concurrent.Future<Integer>> futuros = new java.util.ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                futuros.add(pool.submit(() -> given().contentType(ContentType.JSON).body(intentoFallido).post("/usuarios/login").statusCode()));
+            }
+            for (java.util.concurrent.Future<Integer> f : futuros) {
+                codigos.add(f.get(30, java.util.concurrent.TimeUnit.SECONDS));
+            }
+        } finally {
+            pool.shutdown();
+        }
+        evidencia("Fuerza bruta", "12 intentos fallidos simultáneos contra la misma cuenta", "POST /usuarios/login x12 en paralelo",
+                "como máximo 5 llegan a comprobar la contraseña (401); el resto 429", null, "códigos: " + codigos);
+        assertTrue(codigos.stream().allMatch(c -> c == 401 || c == 429), "códigos: " + codigos);
+        assertTrue(codigos.stream().filter(c -> c == 401).count() <= 5, "más de 5 intentos comprobaron la contraseña: " + codigos);
+    }
+
+    @Test
     void secFb_fuerzaBrutaEnElLogin_429ConRetryAfterAunqueLlegueLaContrasenaCorrecta() {
         String email = "sec_fb_" + System.currentTimeMillis() + "@test.local";
         registrar("Paciente Fuerza Bruta", email);
