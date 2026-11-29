@@ -1,0 +1,61 @@
+# Estabilidad: TODAS las suites 3 veces seguidas contra el sistema levantado, comparando el
+# resultado de cada prueba (criterio de la catedra: cero pruebas inestables en 3 corridas).
+# Es un workflow aparte del CI para que el pipeline de cada push no supere los 15 minutos
+# (V10-03): este tarda unos 20 minutos y se lanza a mano (Actions > Estabilidad > Run workflow),
+# sobre main o sobre el tag de la entrega.
+name: Estabilidad
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: estabilidad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  estabilidad:
+    # Todas las suites 3 veces seguidas contra el
+    # sistema levantado; falla si alguna prueba cambia de resultado (criterio de tests inestables).
+    name: Estabilidad (3 corridas seguidas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Secretos de esta corrida
+        run: |
+          v=$(openssl rand -hex 24); echo "::add-mask::$v"; echo "ARTEMIS_PUB_PASSWORD=$v" >> "$GITHUB_ENV"
+          v=$(openssl rand -hex 24); echo "::add-mask::$v"; echo "ARTEMIS_CON_PASSWORD=$v" >> "$GITHUB_ENV"
+          v=$(openssl rand -base64 32); echo "::add-mask::$v"; echo "MEDICONECTA_CLAVE_DATOS=$v" >> "$GITHUB_ENV"
+          v=$(openssl rand -base64 32); echo "::add-mask::$v"; echo "MEDICONECTA_CLAVE_RESPALDOS=$v" >> "$GITHUB_ENV"
+          v=$(openssl rand -hex 32); echo "::add-mask::$v"; echo "MEDICONECTA_JWT_SECRET=$v" >> "$GITHUB_ENV"
+      - name: Levantar el sistema (docker compose)
+        run: docker compose up --build -d --wait --wait-timeout 600
+      - name: Dependencias del frontend y de las E2E
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund)
+          (cd e2e && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
+      - name: Todas las suites, 3 veces seguidas
+        run: |
+          set +e
+          bash scripts/estabilidad.sh
+          resultado=$?
+          cat target/estabilidad/resumen.md >> "$GITHUB_STEP_SUMMARY"
+          exit $resultado
+      - name: Reportes de las 3 corridas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: estabilidad
+          path: target/estabilidad/
+      - name: Bajar el sistema
+        if: always()
+        run: docker compose down -v
+

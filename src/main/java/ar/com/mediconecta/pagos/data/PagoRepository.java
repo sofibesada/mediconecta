@@ -76,6 +76,24 @@ public class PagoRepository {
                 .getResultList();
     }
 
+    /**
+     * Turnos con algún intento de la versión anterior (sin clave externa), sin importar su
+     * antigüedad: son los que pueden recibir tarde un cobro que no se puede anular (D-27).
+     */
+    public List<Long> turnosConIntentosHeredados() {
+        return em.createQuery("SELECT DISTINCT p.turnoId FROM Pago p WHERE p.claveExterna IS NULL", Long.class)
+                .getResultList();
+    }
+
+    /** Tanda de turnos pagados (aprobados o devueltos) con id mayor que "despuesDe", en orden. */
+    public List<Long> turnosPagadosDespuesDe(Long despuesDe, int maximo) {
+        return em.createQuery("SELECT DISTINCT p.turnoId FROM Pago p WHERE p.turnoId > :despuesDe AND p.estado IN :estados ORDER BY p.turnoId", Long.class)
+                .setParameter("despuesDe", despuesDe)
+                .setParameter("estados", List.of(Pago.Estado.APROBADO, Pago.Estado.REEMBOLSADO))
+                .setMaxResults(maximo)
+                .getResultList();
+    }
+
     /** Ids de la pasarela que MediConecta ya tiene registrados para el turno (en cualquier estado). */
     public Set<String> idsExternosDe(Long turnoId) {
         return new HashSet<>(em.createQuery("SELECT p.idExterno FROM Pago p WHERE p.turnoId = :turno AND p.idExterno IS NOT NULL", String.class)

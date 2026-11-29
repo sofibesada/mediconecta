@@ -112,6 +112,20 @@ class IdempotenciaServiceTest {
     }
 
     @Test
+    void unaClaveVencidaSeLiberaAntesDeGuardarLaNueva() {
+        service.ejecutar("clave-1", USUARIO, OPERACION, this::accion);
+
+        // El registro vencido (más de 24 h) de esa clave se borra antes de guardar el nuevo (D-28).
+        org.mockito.InOrder orden = org.mockito.Mockito.inOrder(repository);
+        ArgumentCaptor<LocalDateTime> antesDe = ArgumentCaptor.forClass(LocalDateTime.class);
+        orden.verify(repository).borrarVencido(eq("clave-1"), eq(USUARIO), antesDe.capture());
+        orden.verify(repository).guardar(any());
+        LocalDateTime esperado = LocalDateTime.now().minusHours(IdempotenciaService.HORAS_DE_VALIDEZ);
+        assertFalse(antesDe.getValue().isBefore(esperado.minusMinutes(1)));
+        assertFalse(antesDe.getValue().isAfter(esperado.plusMinutes(1)));
+    }
+
+    @Test
     void unaClaveDemasiadoLargaSeRechaza() {
         String larga = "x".repeat(IdempotenciaService.LARGO_MAXIMO + 1);
         assertThrows(IllegalArgumentException.class, () -> service.ejecutar(larga, USUARIO, OPERACION, this::accion));

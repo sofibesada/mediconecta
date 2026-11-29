@@ -25,6 +25,20 @@ public class IdempotenciaRepository {
                 .orElse(null);
     }
 
+    /**
+     * Borra el registro VENCIDO (creado antes de "antesDe") de esa clave y ese usuario. Sin esto,
+     * la fila vieja seguia ocupando la restriccion unica y una clave vencida respondia para
+     * siempre "pedido en curso" (D-28). Devuelve cuantos borro (0 o 1).
+     */
+    public int borrarVencido(String clave, Long usuarioId, LocalDateTime antesDe) {
+        return em.createQuery(
+                        "DELETE FROM RegistroIdempotencia r WHERE r.clave = :clave AND r.usuarioId = :usuarioId AND r.creadoEn < :antesDe")
+                .setParameter("clave", clave)
+                .setParameter("usuarioId", usuarioId)
+                .setParameter("antesDe", antesDe)
+                .executeUpdate();
+    }
+
     public void guardar(RegistroIdempotencia registro) {
         em.persist(registro);
         // flush: si otro pedido con la misma clave se guardo primero, el choque aparece aca.

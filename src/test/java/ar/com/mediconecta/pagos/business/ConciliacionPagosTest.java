@@ -55,6 +55,35 @@ class ConciliacionPagosTest {
         assertCerca(ahora.minusHours(2), desde.getAllValues().get(1));
     }
 
+    @Test
+    void tambienRevisaLosTurnosConIntentosHeredadosDeCualquierAntiguedad() {
+        when(repository.idsPendientes()).thenReturn(List.of());
+        when(repository.turnosPagadosDesde(any())).thenReturn(List.of(30L));
+        when(repository.turnosConIntentosHeredados()).thenReturn(List.of(5L, 30L));
+
+        conciliacion.conciliarPendientes();
+
+        verify(intentos).devolverDuplicados(5L); // viejo y heredado: fuera de las 48 h (D-27)
+        verify(intentos, org.mockito.Mockito.times(1)).devolverDuplicados(30L); // sin repetir
+    }
+
+    @Test
+    void elBarridoRotativoSigueDesdeDondeQuedoYVuelveAEmpezarAlTerminar() {
+        System.setProperty("mediconecta.pagos.tandaDuplicados", "2");
+        try {
+            when(repository.turnosPagadosDespuesDe(0L, 2)).thenReturn(List.of(7L, 8L));
+            when(repository.turnosPagadosDespuesDe(8L, 2)).thenReturn(List.of(9L));
+
+            org.junit.jupiter.api.Assertions.assertTrue(conciliacion.turnosARevisar().containsAll(List.of(7L, 8L)));
+            org.junit.jupiter.api.Assertions.assertTrue(conciliacion.turnosARevisar().contains(9L)); // sigue desde el 8
+            conciliacion.turnosARevisar(); // la tanda anterior vino incompleta: vuelve a empezar
+
+            verify(repository, org.mockito.Mockito.times(2)).turnosPagadosDespuesDe(0L, 2);
+        } finally {
+            System.clearProperty("mediconecta.pagos.tandaDuplicados");
+        }
+    }
+
     private static void assertCerca(LocalDateTime esperado, LocalDateTime obtenido) {
         java.time.ZoneId zona = java.time.ZoneId.systemDefault();
         long segundos = java.time.Duration.between(esperado.atZone(zona).toInstant(), obtenido.atZone(zona).toInstant()).toSeconds();

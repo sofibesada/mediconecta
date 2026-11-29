@@ -43,12 +43,40 @@ public class ConciliacionPagos {
                 LOG.warning("[Pagos] no se pudo conciliar el intento #" + id + ": " + e.getMessage());
             }
         }
-        for (Long turno : repository.turnosPagadosDesde(LocalDateTime.now().minusHours(horasDuplicados()))) {
+        for (Long turno : turnosARevisar()) {
             try {
                 intentos.devolverDuplicados(turno);
             } catch (RuntimeException e) {
                 LOG.warning("[Pagos] no se pudieron revisar los cobros del turno #" + turno + ": " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * Turnos cuyos cobros se comparan con la pasarela en esta corrida (D-27). Antes se miraban
+     * solo los pagados en las ultimas 48 h, y un duplicado que llegaba despues quedaba cobrado:
+     *  - los pagados en las ultimas horas (lo mas probable);
+     *  - todos los que tienen intentos de la version anterior, sin clave, de cualquier antiguedad
+     *    (los unicos que pueden recibir tarde un cobro que no se puede anular);
+     *  - una tanda rotativa del resto: cada corrida sigue desde donde quedo la anterior, asi con
+     *    el tiempo se revisa todo el historial sin recorrerlo entero cada minuto.
+     */
+    java.util.Set<Long> turnosARevisar() {
+        java.util.Set<Long> turnos = new java.util.LinkedHashSet<>(
+                repository.turnosPagadosDesde(LocalDateTime.now().minusHours(horasDuplicados())));
+        turnos.addAll(repository.turnosConIntentosHeredados());
+        java.util.List<Long> tanda = repository.turnosPagadosDespuesDe(cursor, tandaRotativa());
+        turnos.addAll(tanda);
+        cursor = tanda.size() < tandaRotativa() ? 0L : tanda.get(tanda.size() - 1);
+        return turnos;
+    }
+
+    /** Hasta donde llego el barrido rotativo (en memoria: si el servidor reinicia, vuelve a empezar). */
+    private long cursor = 0L;
+
+    static final int TANDA_POR_DEFECTO = 100;
+
+    static int tandaRotativa() {
+        return Integer.getInteger("mediconecta.pagos.tandaDuplicados", TANDA_POR_DEFECTO);
     }
 }

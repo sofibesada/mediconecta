@@ -76,6 +76,10 @@ public class IdempotenciaService {
         if (clave == null || clave.isBlank()) {
             return;
         }
+        // Una clave vencida (más de 24 h) se puede volver a usar: su registro viejo se borra en
+        // esta misma transacción antes de guardar el nuevo (D-28). Si dos pedidos con la misma
+        // clave llegan a la vez, uno gana y el otro recibe el 409 de abajo, que ahí sí es cierto.
+        repository.borrarVencido(validar(clave), usuarioId, LocalDateTime.now().minusHours(HORAS_DE_VALIDEZ));
         RegistroIdempotencia nuevo = new RegistroIdempotencia();
         nuevo.setClave(validar(clave));
         nuevo.setUsuarioId(usuarioId);

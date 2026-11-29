@@ -227,7 +227,54 @@ class RepruebaPagosApiTest {
         assertEquals(1, pedidosDeReembolso, "la pasarela recibió " + pedidosDeReembolso + " pedidos de devolución");
     }
 
+    // ---------------------------------------------------------------- revisión v10 (29/11)
+
+    /**
+     * V10-01 / D-27: un turno pagado hace más de 48 horas recibe tarde un cobro duplicado. Antes,
+     * el conciliador solo miraba los pagos de las últimas 48 h y quedaban dos cobros aprobados.
+     * Ahora un barrido rotativo revisa todo el historial: queda un solo cobro neto.
+     */
+    @Test
+    void rp09_unDuplicadoTardioDeUnPagoDeHaceMasDe48HorasTambienSeDevuelve() throws Exception {
+        long turno = turnoConfirmado();
+        assertEquals(201, pagar(turno).statusCode());
+        sql("UPDATE pago SET creado_en = creado_en - interval '72 hours' WHERE turno_id = " + turno);
+        assertEquals("APROBADO", cobroDirecto(turno, "rp09-" + UUID.randomUUID(), VISA), "llegó el cobro duplicado tardío");
+        assertEquals(2, aprobadosEnLaPasarela(turno));
+
+        // El barrido rotativo recorre el historial por tandas cada minuto.
+        esperar(240, () -> aprobadosEnLaPasarela(turno) == 1, "el duplicado de más de 48 h no se devolvió");
+        List<String> estados = estadosEnMediConecta(turno);
+        assertTrue(estados.contains("APROBADO") && estados.contains("REEMBOLSADO"), "estados: " + estados);
+    }
+
+    /**
+     * V10-02 / D-28: una Idempotency-Key vencida (más de 24 h) se puede volver a usar. Antes, su
+     * registro viejo seguía ocupando la restricción única y respondía para siempre "pedido en curso".
+     */
+    @Test
+    void rp10_unaClaveDeIdempotenciaVencidaSePuedeVolverAUsar() throws Exception {
+        String clave = "rp10-" + UUID.randomUUID();
+        long primero = publicar();
+        con(tokenPaciente).post("/turnos/" + primero + "/reservar").then().statusCode(200);
+        con(tokenPaciente).header("Idempotency-Key", clave).post("/turnos/" + primero + "/confirmar?particular=true").then().statusCode(200);
+        sql("UPDATE idempotencia SET creado_en = creado_en - interval '30 hours' WHERE clave = '" + clave + "'");
+
+        long segundo = publicar();
+        con(tokenPaciente).post("/turnos/" + segundo + "/reservar").then().statusCode(200);
+        Response r = con(tokenPaciente).header("Idempotency-Key", clave).post("/turnos/" + segundo + "/confirmar?particular=true");
+        assertEquals(200, r.statusCode(), r.asString());
+        assertEquals("CONFIRMADO", con(tokenPaciente).get("/turnos/" + segundo).path("estado"));
+    }
+
     // ---------------------------------------------------------------- ayudas
+
+    /** Prepara datos de prueba directamente en la base del sistema levantado (solo datos ficticios). */
+    private void sql(String sentencia) throws Exception {
+        String usuario = Docker.variable("db", "POSTGRES_USER");
+        Docker.Resultado r = Docker.conEntrada(sentencia + ";\n", "compose", "exec", "-T", "db", "psql", "-U", usuario, "-d", "mediconecta", "-v", "ON_ERROR_STOP=1");
+        assertTrue(r.ok(), "no se pudo ejecutar el SQL: " + r.salida());
+    }
 
     private void prenderBroker() throws Exception {
         assertTrue(Docker.ejecutar("compose", "start", "broker").ok(), "no se pudo prender el broker");
