@@ -472,6 +472,53 @@ class SeguridadApiTest {
     }
 
     @Test
+    void sec03g_camposControladosPorElServidor_seIgnoranEnTurnosPagosYPerfil() {
+        // Turno: el profesional manda estado, paciente e importe; el servidor los decide.
+        String fecha = LocalDateTime.now().plusDays(70).withHour(9).withMinute(10).withSecond(0).withNano(0).format(ISO);
+        Map<String, Object> turnoTramposo = new java.util.HashMap<>(Map.of("fechaHora", fecha, "estado", "CONFIRMADO",
+                "pacienteId", pacienteB.id(), "importeCopago", 1));
+        Response publicado = con(profesional.token()).body(json(turnoTramposo)).post("/turnos");
+        assertTrue(publicado.statusCode() == 200 || publicado.statusCode() == 400, "turno: " + publicado.statusCode());
+        if (publicado.statusCode() == 200) {
+            assertEquals("DISPONIBLE", publicado.path("estado"));
+            assertNull(publicado.path("pacienteId"));
+        }
+
+        // Pago: el paciente manda un importe de $1; se cobra el copago que calcula el servidor.
+        long turno = ((Number) con(profesional.token()).body(json(Map.of("fechaHora", LocalDateTime.now().plusDays(71).withHour(9)
+                .withMinute(20).withSecond(0).withNano(0).format(ISO)))).post("/turnos").then().statusCode(200).extract().path("id")).longValue();
+        con(pacienteB.token()).post("/turnos/" + turno + "/reservar").then().statusCode(200);
+        con(pacienteB.token()).post("/turnos/" + turno + "/confirmar?particular=true").then().statusCode(200);
+        java.math.BigDecimal copago = new java.math.BigDecimal(String.valueOf((Object) con(pacienteB.token()).get("/turnos/" + turno).path("importeCopago")));
+        Response pago = con(pacienteB.token()).header("Idempotency-Key", "sec03g-" + System.nanoTime())
+                .body(json(Map.of("turnoId", turno, "numero", "4111111111111111", "vencimiento", "12/30", "cvv", "123",
+                        "titular", "B", "importe", 1, "estado", "APROBADO")))
+                .post("/pagos");
+        assertTrue(pago.statusCode() == 201 || pago.statusCode() == 400, "pago: " + pago.statusCode() + " " + pago.asString());
+        if (pago.statusCode() == 201) {
+            assertEquals(0, copago.compareTo(new java.math.BigDecimal(String.valueOf((Object) pago.path("importe")))), "se cobró otro importe");
+        }
+
+        // Perfil: el paciente manda rol, obra social y copago; no cambian.
+        // Pedido válido (con el email actual) para que el servidor no lo rechace por otra razón.
+        String emailB = con(pacienteB.token()).get("/perfil").then().statusCode(200).extract().path("email");
+        Response perfil = con(pacienteB.token()).body(json(Map.of("nombre", "Paciente B", "email", emailB, "rol", "ADMIN",
+                "obraSocial", "OSDE", "copagoPorcentaje", 0))).put("/perfil");
+        assertTrue(perfil.statusCode() == 200 || perfil.statusCode() == 400, "perfil: " + perfil.statusCode());
+        if (perfil.statusCode() == 400) {
+            assertTrue(!perfil.asString().contains("email"), "el 400 tiene que ser por los campos, no por el email: " + perfil.asString());
+        }
+        evidencia("SEC-03", "Campos que decide el servidor en turno, pago y perfil",
+                "POST /turnos (estado, paciente, importe), POST /pagos (importe $1) y PUT /perfil (rol, obra social, copago)",
+                "Se ignoran o se rechazan con 400", perfil, "turno: " + publicado.statusCode() + ", pago: " + pago.statusCode()
+                        + " importe " + (pago.statusCode() == 201 ? pago.path("importe") : "-") + " (copago " + copago + ")");
+        Map<String, Object> despues = con(pacienteB.token()).get("/perfil").then().statusCode(200).extract().jsonPath().getMap("$");
+        assertEquals("PACIENTE", despues.get("rol"));
+        assertNull(despues.get("obraSocial"), "la obra social solo se carga verificándola con el legado");
+        assertEquals(403, con(pacienteB.token()).get("/admin/usuarios").statusCode(), "sigue sin permisos de administrador");
+    }
+
+    @Test
     void secFbB_intentosSimultaneos_noSuperanElLimite() throws Exception {
         String email = "sec_fbb_" + System.currentTimeMillis() + "@test.local";
         registrar("Paciente Simultaneos", email);

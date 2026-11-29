@@ -165,7 +165,92 @@ class RepruebaPagosApiTest {
         assertTrue(estados.contains("REEMBOLSADO") && estados.contains("APROBADO"), "estados: " + estados);
     }
 
+    // ---------------------------------------------------------------- broker caído y cancelación
+
+    /**
+     * La pasarela aprueba el cobro, pero el broker está caído y MediConecta no puede publicar el
+     * aviso: la operación se revierte y el intento queda PENDIENTE (se guardó antes de cobrar).
+     * Cuando el broker vuelve, el reintento lo concilia con la pasarela en lugar de cobrar otra vez.
+     */
+    @Test
+    void rp07_siElBrokerSeCaeDespuesDeAprobarElCobroAlVolverSeConciliaSinCobrarDeNuevo() throws Exception {
+        long turno = turnoConfirmado();
+        assertTrue(Docker.ejecutar("compose", "stop", "broker").ok(), "no se pudo apagar el broker");
+        Response caido;
+        try {
+            caido = pagar(turno);
+        } finally {
+            prenderBroker();
+        }
+        assertEquals(503, caido.statusCode(), caido.asString());
+        assertEquals(1, aprobadosEnLaPasarela(turno), "la pasarela aprobó el cobro aunque MediConecta no pudo terminar");
+        assertTrue(!estadosEnMediConecta(turno).contains("APROBADO"), "sin el broker no se registra como pagado: " + estadosEnMediConecta(turno));
+
+        // Reintento del paciente cuando vuelve la mensajería: concilia, no cobra. Si antes lo
+        // resolvió el conciliador automático (corre cada minuto), el turno ya figura pagado.
+        esperar(60, () -> {
+            if (estadosEnMediConecta(turno).contains("APROBADO")) {
+                return true;
+            }
+            int codigo = pagar(turno).statusCode();
+            return codigo == 200 || codigo == 201;
+        }, "el reintento no se pudo completar después de que volvió el broker");
+        assertEquals(1, aprobadosEnLaPasarela(turno), "no se cobra por segunda vez");
+        assertEquals(1, estadosEnMediConecta(turno).stream().filter("APROBADO"::equals).count(), "estados: " + estadosEnMediConecta(turno));
+    }
+
+    /** Cancelar un turno pagado devuelve el pago completo, una sola vez. */
+    @Test
+    void rp08_alCancelarUnTurnoPagadoSeDevuelveTodoUnaSolaVez() throws Exception {
+        long turno = turnoConfirmado();
+        Object importe = importe(turno);
+        assertEquals(201, pagar(turno).statusCode());
+        con(tokenPaciente).delete("/turnos/" + turno).then().statusCode(204);
+
+        esperar(30, () -> estadosEnMediConecta(turno).contains("REEMBOLSADO"), "el pago no se devolvió");
+        // Un segundo pedido de cancelación no dispara otra devolución.
+        assertEquals(409, con(tokenPaciente).delete("/turnos/" + turno).statusCode());
+        Thread.sleep(5_000); // margen para que una devolución repetida, si la hubiera, llegue
+
+        List<Map<String, Object>> enLaPasarela = pasarela().queryParam("referencia", "turno-" + turno).get("/pagos")
+                .then().statusCode(200).extract().jsonPath().getList("$");
+        assertEquals(1, enLaPasarela.size(), "pagos en la pasarela: " + enLaPasarela);
+        assertEquals("REEMBOLSADO", enLaPasarela.get(0).get("estado"));
+        assertEquals(new java.math.BigDecimal(String.valueOf(importe)).compareTo(new java.math.BigDecimal(String.valueOf(enLaPasarela.get(0).get("monto")))), 0,
+                "se devuelve el importe completo");
+        assertEquals(List.of("REEMBOLSADO"), estadosEnMediConecta(turno));
+        List<String> avisos = con(tokenPaciente).get("/notificaciones").then().statusCode(200).extract().jsonPath().getList("titulo");
+        long devoluciones = avisos.stream().filter("Te devolvimos el pago"::equals).count();
+        assertTrue(devoluciones >= 1, "no llegó el aviso de la devolución");
+        String logs = Docker.ejecutar("compose", "logs", "--since", "2m", "app").salida();
+        long pedidosDeReembolso = logs.lines().filter(l -> l.contains("[Mock pagos] reembolso turno-" + turno + " ")).count();
+        assertEquals(1, pedidosDeReembolso, "la pasarela recibió " + pedidosDeReembolso + " pedidos de devolución");
+    }
+
     // ---------------------------------------------------------------- ayudas
+
+    private void prenderBroker() throws Exception {
+        assertTrue(Docker.ejecutar("compose", "start", "broker").ok(), "no se pudo prender el broker");
+        esperar(120, () -> {
+            try {
+                String salud = Docker.ejecutar("compose", "ps", "--format", "{{.Health}}", "broker").salida();
+                return salud.contains("healthy") && !salud.contains("unhealthy");
+            } catch (Exception e) {
+                return false;
+            }
+        }, "el broker no volvió a estar disponible");
+    }
+
+    private static void esperar(int segundos, java.util.function.BooleanSupplier condicion, String mensaje) throws InterruptedException {
+        long limite = System.currentTimeMillis() + segundos * 1000L;
+        while (System.currentTimeMillis() < limite) {
+            if (condicion.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(2_000);
+        }
+        assertTrue(condicion.getAsBoolean(), mensaje + " (esperé " + segundos + " s)");
+    }
 
     private Response pagar(long turno) {
         return con(tokenPaciente).header("Idempotency-Key", "rp-" + UUID.randomUUID())

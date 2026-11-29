@@ -246,13 +246,15 @@ jobs:
       - name: Pruebas de contrato REST (Schemathesis contra el OpenAPI)
         # Genera pedidos validos e invalidos para cada operacion de /openapi y verifica: ninguna
         # respuesta 5xx, el Content-Type documentado y el cuerpo segun el esquema publicado.
+        # --request-retries reintenta solo errores de red del runner (el pedido no llego a la app,
+        # como el "Errno 11" de la corrida 43); una respuesta incorrecta no se reintenta.
         run: |
           set -o pipefail
           mkdir -p target/contrato && chmod a+w target/contrato
           cp target/zap/openapi.json target/contrato/openapi.json
           TOKEN=$(curl -s -H 'Content-Type: application/json'             -d "{\"nombre\":\"Paciente Contrato\",\"email\":\"contrato_${{ github.run_id }}@test.local\",\"password\":\"Prueba1234\"}"             http://localhost:8080/mediconecta/api/usuarios | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
           echo "::add-mask::$TOKEN"
-          docker run --rm --network host -v "$PWD/target/contrato:/w:rw" schemathesis/schemathesis:4.33.1 run /w/openapi.json             --url https://localhost:8443 --tls-verify false -H "Authorization: Bearer $TOKEN"             --checks not_a_server_error,content_type_conformance,response_schema_conformance             --include-path-regex "^/mediconecta/api" -n 20 --workers 4 --report junit --report-dir /w | tee target/contrato/salida.txt
+          docker run --rm --network host -v "$PWD/target/contrato:/w:rw" schemathesis/schemathesis:4.33.1 run /w/openapi.json             --url https://localhost:8443 --tls-verify false -H "Authorization: Bearer $TOKEN"             --checks not_a_server_error,content_type_conformance,response_schema_conformance             --include-path-regex "^/mediconecta/api" -n 20 --workers 4 --request-retries 2 --report junit --report-dir /w | tee target/contrato/salida.txt
       - name: Reportes de ZAP
         if: always()
         uses: actions/upload-artifact@v4
