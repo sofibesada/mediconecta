@@ -178,11 +178,16 @@ public class PagoService {
         return repository.listarDeTurno(turnoId);
     }
 
-    /** Pago aprobado o devuelto de cada turno (los que no se pagaron no aparecen). */
+    /**
+     * Pago aprobado o devuelto de cada turno (los que no se pagaron no aparecen). Si un turno
+     * tiene los dos (un cobro duplicado que se devolvió, ADR 0013), se muestra el aprobado: el
+     * turno está pagado. Antes quedaba el primero que devolvía la base, sin orden (D-21).
+     */
     @PermitAll
     public Map<Long, Pago> vigentesDe(Collection<Long> turnoIds) {
         return repository.vigentesDe(turnoIds).stream()
-                .collect(Collectors.toMap(Pago::getTurnoId, Function.identity(), (a, b) -> a));
+                .collect(Collectors.toMap(Pago::getTurnoId, Function.identity(),
+                        (a, b) -> a.getEstado() == Pago.Estado.APROBADO ? a : b));
     }
 
     @RolesAllowed(Roles.ADMIN)

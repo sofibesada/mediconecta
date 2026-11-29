@@ -57,6 +57,25 @@ public class IntentosDeIngreso {
         }
     }
 
+    /**
+     * Verifica y cuenta el intento en un solo paso, antes de comprobar la contraseña. Si se
+     * verificara y se registrara el fallo por separado, varios pedidos simultáneos pasarían la
+     * verificación antes de que se registre ninguno y el límite se podría superar. Si el ingreso
+     * resulta correcto, limpiar() descarta el intento junto con los fallidos anteriores.
+     */
+    public void reservarIntento(String email) {
+        Instant ahora = reloj.instant();
+        Deque<Instant> deCuenta = fallidos.computeIfAbsent(clave(email), c -> new ArrayDeque<>());
+        synchronized (deCuenta) {
+            purgar(deCuenta, ahora);
+            if (deCuenta.size() >= maximo()) {
+                long espera = ventana() - (ahora.getEpochSecond() - deCuenta.peekFirst().getEpochSecond());
+                throw new IngresoBloqueadoException(Math.max(1, espera));
+            }
+            deCuenta.addLast(ahora);
+        }
+    }
+
     public void registrarFallido(String email) {
         Instant ahora = reloj.instant();
         Deque<Instant> deCuenta = fallidos.computeIfAbsent(clave(email), c -> new ArrayDeque<>());

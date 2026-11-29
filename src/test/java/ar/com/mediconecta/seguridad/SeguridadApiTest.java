@@ -130,9 +130,22 @@ class SeguridadApiTest {
         Assumptions.assumeTrue(secreto != null && secreto.length() >= 32,
                 "Falta MEDICONECTA_JWT_SECRET (la misma clave configurada en WildFly): no se puede firmar un token vencido valido");
         long ahora = Instant.now().getEpochSecond();
-        String vencido = firmar(secreto, Map.of("sub", String.valueOf(pacienteA.id()), "iat", ahora - 1000, "exp", ahora - 60));
+        String vencido = firmar(secreto, Map.of("iss", "mediconecta", "sub", String.valueOf(pacienteA.id()), "iat", ahora - 1000, "exp", ahora - 60));
         Response r = con(vencido).get("/notificaciones");
         evidencia("SEC-02", "Token vencido con firma valida", "GET /notificaciones (exp en el pasado)", "401 sin datos", r);
+        assertEquals(401, r.statusCode());
+        assertSinDatos(r);
+    }
+
+    @Test
+    void sec02g_otroEmisor_401() {
+        String secreto = System.getenv("MEDICONECTA_JWT_SECRET");
+        Assumptions.assumeTrue(secreto != null && secreto.length() >= 32,
+                "Falta MEDICONECTA_JWT_SECRET (la misma clave configurada en WildFly): no se puede firmar un token de otro emisor");
+        long ahora = Instant.now().getEpochSecond();
+        String ajeno = firmar(secreto, Map.of("iss", "otro-sistema", "sub", String.valueOf(pacienteA.id()), "iat", ahora, "exp", ahora + 600));
+        Response r = con(ajeno).get("/notificaciones");
+        evidencia("SEC-02", "Token de otro emisor con firma valida", "GET /notificaciones (iss distinto)", "401 sin datos", r);
         assertEquals(401, r.statusCode());
         assertSinDatos(r);
     }

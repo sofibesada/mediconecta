@@ -73,8 +73,12 @@ export const baseQuery: BaseQueryFn<string | Pedido, unknown, ErrorApi> = async 
   if (res.status === 401 && token) {
     // El token venció o la cuenta fue desactivada: se cierra la sesión.
     const mensaje = mensajeDe(data, 401) === "Error 401" ? "Tu sesión venció. Volvé a iniciar sesión." : mensajeDe(data, 401);
-    api.dispatch(sesionExpirada(mensaje));
-    api.dispatch(mostrarToast(mensaje, "err"));
+    // Varios pedidos en vuelo pueden volver con 401 a la vez: solo el primero cierra la sesión
+    // y avisa (antes salían dos avisos iguales, D-19).
+    if ((api.getState() as { sesion: SesionState }).sesion.usuario?.token === token) {
+      api.dispatch(sesionExpirada(mensaje));
+      api.dispatch(mostrarToast(mensaje, "err"));
+    }
     return { error: { status: 401, mensaje } };
   }
   if (!res.ok) return { error: { status: res.status, mensaje: mensajeDe(data, res.status) } };

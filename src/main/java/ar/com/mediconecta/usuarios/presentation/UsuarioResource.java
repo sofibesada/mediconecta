@@ -69,11 +69,12 @@ public class UsuarioResource {
             return ApiError.respuesta(Response.Status.UNAUTHORIZED, "Email o contraseña incorrectos");
         }
         // Fuerza bruta: con demasiados intentos fallidos la cuenta responde 429, aunque esta vez
-        // la contraseña sea correcta (si no, el ataque seguiría probando).
-        intentos.verificar(request.email);
+        // la contraseña sea correcta (si no, el ataque seguiría probando). El intento se cuenta
+        // antes de comprobar la contraseña, en un solo paso, para que pedidos simultáneos no
+        // superen el límite; si la contraseña es correcta, limpiar() lo descarta.
+        intentos.reservarIntento(request.email);
         Usuario usuario = usuarioService.autenticar(request.email, request.password);
         if (usuario == null) {
-            intentos.registrarFallido(request.email);
             return ApiError.respuesta(Response.Status.UNAUTHORIZED, "Email o contraseña incorrectos");
         }
         intentos.limpiar(request.email);

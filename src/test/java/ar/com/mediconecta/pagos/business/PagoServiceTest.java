@@ -268,4 +268,18 @@ class PagoServiceTest {
         assertTrue(service.listarRecientes().contains(b));
         verify(repository, times(1)).listarRecientes(50);
     }
+
+    @Test
+    void siUnTurnoTieneUnPagoAprobadoYOtroDevueltoSeMuestraElAprobado() {
+        Pago devuelto = new Pago();
+        devuelto.setTurnoId(TURNO);
+        devuelto.setEstado(Pago.Estado.REEMBOLSADO);
+        Pago aprobado = new Pago();
+        aprobado.setTurnoId(TURNO);
+        aprobado.setEstado(Pago.Estado.APROBADO);
+        for (List<Pago> orden : List.of(List.of(devuelto, aprobado), List.of(aprobado, devuelto))) {
+            when(repository.vigentesDe(List.of(TURNO))).thenReturn(orden);
+            assertSame(aprobado, service.vigentesDe(List.of(TURNO)).get(TURNO));
+        }
+    }
 }

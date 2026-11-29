@@ -32,6 +32,12 @@ import java.util.logging.Logger;
 public class PasarelaPagosClient {
 
     private static final Logger LOG = Logger.getLogger(PasarelaPagosClient.class.getName());
+
+    /**
+     * Lo que ve el paciente si la pasarela no responde o responde con un error 5xx (HU-12): sin
+     * codigos HTTP, que no le dicen nada. El codigo queda en el log.
+     */
+    static final String NO_DISPONIBLE = "El servicio de pagos no está disponible. Probá de nuevo en unos minutos o pagá en el consultorio.";
     private static final String URL_POR_DEFECTO = "http://localhost:8080/pagos-mock/api/v1";
 
     /** Respuesta de la pasarela: APROBADO o RECHAZADO (con su motivo). */
@@ -77,13 +83,14 @@ public class PasarelaPagosClient {
                 throw new DatosInvalidosException(problema.getString("detail", "Los datos de la tarjeta no son válidos"));
             }
             if (r.getStatus() != 200 && r.getStatus() != 201) {
-                throw new PasarelaNoDisponibleException("La pasarela de pagos respondió " + r.getStatus(), null);
+                LOG.warning("[REST externo] la pasarela de pagos respondio " + r.getStatus());
+                throw new PasarelaNoDisponibleException(NO_DISPONIBLE, null);
             }
             Resultado resultado = resultado(r.readEntity(JsonObject.class));
             LOG.info("[REST externo] POST /pagos " + referencia + " -> " + resultado.estado());
             return resultado;
         } catch (ProcessingException e) {
-            throw new PasarelaNoDisponibleException("La pasarela de pagos no responde. Probá de nuevo en unos minutos o pagá en el consultorio.", e);
+            throw new PasarelaNoDisponibleException(NO_DISPONIBLE, e);
         }
     }
 
@@ -106,14 +113,15 @@ public class PasarelaPagosClient {
                 .header("Authorization", "Bearer " + apiKey())
                 .get()) {
             if (r.getStatus() != 200) {
-                throw new PasarelaNoDisponibleException("La pasarela de pagos respondió " + r.getStatus(), null);
+                LOG.warning("[REST externo] la pasarela de pagos respondio " + r.getStatus());
+                throw new PasarelaNoDisponibleException(NO_DISPONIBLE, null);
             }
             return r.readEntity(JsonArray.class).getValuesAs(JsonObject.class).stream()
                     .filter(p -> "APROBADO".equals(p.getString("estado", null)))
                     .map(PasarelaPagosClient::resultado)
                     .toList();
         } catch (ProcessingException e) {
-            throw new PasarelaNoDisponibleException("La pasarela de pagos no responde. Probá de nuevo en unos minutos o pagá en el consultorio.", e);
+            throw new PasarelaNoDisponibleException(NO_DISPONIBLE, e);
         }
     }
 

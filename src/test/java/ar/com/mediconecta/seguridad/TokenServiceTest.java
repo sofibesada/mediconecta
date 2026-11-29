@@ -71,7 +71,15 @@ class TokenServiceTest {
     @Test
     void vencidoSeRechaza() {
         long ahora = Instant.now().getEpochSecond();
-        assertNull(service.validar(firmado("{\"sub\":\"5\",\"iat\":" + (ahora - 1000) + ",\"exp\":" + (ahora - 1) + "}")));
+        assertNull(service.validar(firmado("{\"iss\":\"mediconecta\",\"sub\":\"5\",\"iat\":" + (ahora - 1000) + ",\"exp\":" + (ahora - 1) + "}")));
+    }
+
+    @Test
+    void conOtroEmisorOSinEmisorSeRechazaAunqueLaFirmaSeaValida() {
+        long exp = Instant.now().getEpochSecond() + 600;
+        assertEquals(5L, service.validar(firmado("{\"iss\":\"mediconecta\",\"sub\":\"5\",\"iat\":1,\"exp\":" + exp + "}")));
+        assertNull(service.validar(firmado("{\"iss\":\"otro-sistema\",\"sub\":\"5\",\"iat\":1,\"exp\":" + exp + "}")));
+        assertNull(service.validar(firmado("{\"sub\":\"5\",\"iat\":1,\"exp\":" + exp + "}")));
     }
 
     @Test

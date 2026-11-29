@@ -25,5 +25,10 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /fallas\.spec\.ts/ },
+    // Las fallas en vivo prenden una falla en todo el servidor: corren después de las demás
+    // pruebas (dependencies) y de a una, para no romper pruebas que corren en paralelo.
+    { name: "fallas", use: { ...devices["Desktop Chrome"] }, testMatch: /fallas\.spec\.ts/, dependencies: ["chromium"], fullyParallel: false },
+  ],
 });

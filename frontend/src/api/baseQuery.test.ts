@@ -86,6 +86,20 @@ describe("baseQuery", () => {
     expect(store.getState().ui.toasts[0]).toMatchObject({ tipo: "err", mensaje: "Tu sesión venció. Volvé a iniciar sesión." });
   });
 
+  it("si varios pedidos vuelven con 401 a la vez, avisa una sola vez (D-19)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => respuesta(401)));
+    const store = crearStore();
+    store.dispatch(sesionIniciada({ id: 1, nombre: "A", email: "a@x", rol: "PACIENTE", token: "vencido" }));
+
+    await Promise.all([
+      store.dispatch(mediconectaApi.endpoints.notificaciones.initiate()),
+      store.dispatch(mediconectaApi.endpoints.cancelarTurno.initiate({ id: 3 })),
+    ]);
+
+    expect(store.getState().sesion.usuario).toBeNull();
+    expect(store.getState().ui.toasts).toHaveLength(1);
+  });
+
   it("un 401 en el login (sin token) no es una sesión vencida", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respuesta(401, { error: "Email o contraseña incorrectos" })));
     const store = crearStore();

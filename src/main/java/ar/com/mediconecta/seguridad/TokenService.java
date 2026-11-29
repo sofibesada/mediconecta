@@ -36,6 +36,8 @@ public class TokenService {
 
     private static final Logger LOG = Logger.getLogger(TokenService.class.getName());
     private static final Duration VIGENCIA = Duration.ofMinutes(15);
+    /** Emisor (claim iss): un token de otro sistema con la misma clave no sirve aca (MED-100). */
+    static final String EMISOR = "mediconecta";
     private static final String HEADER = base64("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
     private static final Jsonb JSONB = JsonbBuilder.create();
     /** Un solo generador para toda la clase: crear uno por uso es costoso y menos seguro. */
@@ -59,6 +61,7 @@ public class TokenService {
     public String emitir(Long usuarioId) {
         Instant ahora = Instant.now();
         Map<String, Object> claims = new HashMap<>();
+        claims.put("iss", EMISOR);
         claims.put("sub", String.valueOf(usuarioId));
         claims.put("iat", ahora.getEpochSecond());
         claims.put("exp", ahora.plus(VIGENCIA).getEpochSecond());
@@ -83,6 +86,9 @@ public class TokenService {
                 return null;
             }
             Map<?, ?> claims = JSONB.fromJson(new String(Base64.getUrlDecoder().decode(partes[1]), StandardCharsets.UTF_8), Map.class);
+            if (!EMISOR.equals(claims.get("iss"))) {
+                return null; // otro emisor, o sin emisor
+            }
             long exp = ((Number) claims.get("exp")).longValue();
             if (Instant.now().getEpochSecond() >= exp) {
                 return null;

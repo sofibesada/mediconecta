@@ -33,5 +33,5 @@ Característica: Registro e ingreso de pacientes
   Escenario: La sesión vence si no uso la aplicación
     Dado que ingresé y no hice clic ni usé el teclado durante más de 15 minutos
     Cuando intento abrir "Mis Citas"
-    Entonces veo "Tu sesión venció. Volvé a iniciar sesión."
+    Entonces veo "Tu sesión venció o no es válida. Volvé a iniciar sesión."
     Y vuelvo a la pantalla de ingreso

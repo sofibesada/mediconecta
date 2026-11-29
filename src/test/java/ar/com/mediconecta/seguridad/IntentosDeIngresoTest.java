@@ -62,6 +62,43 @@ class IntentosDeIngresoTest {
     }
 
     @Test
+    void conPedidosSimultaneosNoSeSuperaElMaximo() throws Exception {
+        int pedidos = 40;
+        java.util.concurrent.ExecutorService hilos = java.util.concurrent.Executors.newFixedThreadPool(8);
+        java.util.concurrent.CountDownLatch largada = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger pasaron = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.List<java.util.concurrent.Future<?>> resultados = new java.util.ArrayList<>();
+        for (int i = 0; i < pedidos; i++) {
+            resultados.add(hilos.submit(() -> {
+                largada.await();
+                try {
+                    intentos.reservarIntento("ana@x.com");
+                    pasaron.incrementAndGet(); // y la contraseña resulta incorrecta: queda contado
+                } catch (IngresoBloqueadoException e) {
+                    // frenado
+                }
+                return null;
+            }));
+        }
+        largada.countDown();
+        for (java.util.concurrent.Future<?> f : resultados) {
+            f.get();
+        }
+        hilos.shutdown();
+        assertEquals(IntentosDeIngreso.MAX_POR_DEFECTO, pasaron.get());
+    }
+
+    @Test
+    void unIngresoCorrectoDespuesDeReservarNoCuentaComoFallido() {
+        for (int i = 0; i < 4; i++) {
+            intentos.reservarIntento("ana@x.com"); // 4 fallidos
+        }
+        intentos.reservarIntento("ana@x.com"); // el quinto es correcto
+        intentos.limpiar("ana@x.com");
+        assertDoesNotThrow(() -> intentos.reservarIntento("ana@x.com"));
+    }
+
+    @Test
     void conCuatroFallidosTodaviaSePuedeIntentarYConCincoSeFrena() {
         fallar("ana@x.com", 4);
         assertDoesNotThrow(() -> intentos.verificar("ana@x.com"));
