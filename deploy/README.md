@@ -57,7 +57,7 @@ Después `mvn clean package wildfly:deploy`. Hibernate recrea todo y el bean
 
 Se siembra sola al desplegar (clase `ar.com.mediconecta.config.SeedAdmin`):
 
-- **Email:** `admin@mediconecta.com` (o `MEDICONECTA_ADMIN_EMAIL`)
+- **Email:** el que se configure en `MEDICONECTA_ADMIN_EMAIL`
 - **Contraseña:** la que se configure en `MEDICONECTA_ADMIN_PASSWORD` (variable de entorno)
   o en la system property `mediconecta.admin.password`. **No está en el código**: si no se
   configura, no se crea la cuenta ADMIN.
@@ -255,10 +255,10 @@ listos para cualquier servidor web. Como es una SPA, el servidor tiene que devol
 ```bash
 curl -s -X POST http://localhost:8080/mediconecta/api/usuarios \
   -H "Content-Type: application/json" \
-  -d '{"nombre":"Test","email":"test@test.com","password":"1234"}'
+  -d '{"nombre":"NOMBRE","email":"EMAIL","password":"CONTRASENA"}'
 
 # Login como admin (la respuesta trae "token") y consulta protegida con rol ADMIN
-curl -s -X POST http://localhost:8080/mediconecta/api/usuarios/login   -H "Content-Type: application/json"   -d '{"email":"admin@mediconecta.com","password":"LA_CLAVE_DEL_ADMIN"}'
+curl -s -X POST http://localhost:8080/mediconecta/api/usuarios/login   -H "Content-Type: application/json"   -d '{"email":"EMAIL_ADMIN","password":"PASSWORD_ADMIN"}'
 
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8080/mediconecta/api/usuarios/1
 ```

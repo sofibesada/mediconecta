@@ -72,6 +72,7 @@ services:
       ARTEMIS_PUB_PASSWORD: "${ARTEMIS_PUB_PASSWORD:?Falta ARTEMIS_PUB_PASSWORD: copiá .env.example como .env y completalo}"
       ARTEMIS_CON_USER: ${ARTEMIS_CON_USER:-mediconecta-consumidor}
       ARTEMIS_CON_PASSWORD: "${ARTEMIS_CON_PASSWORD:?Falta ARTEMIS_CON_PASSWORD: copiá .env.example como .env y completalo}"
+      MEDICONECTA_ADMIN_EMAIL: ${MEDICONECTA_ADMIN_EMAIL:-admin@mediconecta.com}
       MEDICONECTA_ADMIN_PASSWORD: ${MEDICONECTA_ADMIN_PASSWORD:-admin1234}
       MEDICONECTA_JWT_SECRET: ${MEDICONECTA_JWT_SECRET:-}
       # SEC-10: clave AES-256 (32 bytes en Base64) de los datos clinicos. Sin valor por

@@ -102,7 +102,8 @@ MediConecta esta listo.
   Consola del broker        http://localhost:8161/console
   Panel del legado (SOAP)   http://localhost:8080/obras-sociales-mock/admin.html
 
-  Administrador: admin@mediconecta.com (clave en el README, seccion "Credenciales").
+  Administrador: MEDICONECTA_ADMIN_EMAIL y MEDICONECTA_ADMIN_PASSWORD de tu .env
+  (si estan vacias, los valores de prueba de docker-compose.yml).
   Los pacientes se registran desde la aplicacion.
 
 Para apagar:  docker compose down      (con -v tambien se borra la base)

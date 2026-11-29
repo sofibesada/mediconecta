@@ -65,19 +65,21 @@ Para apagar: `docker compose down` (agregar `-v` para borrar también la base de
 | `app` | WildFly 41 (perfil full) | MediConecta + los simuladores de videollamadas (REST), pasarela de pagos (REST) y obras sociales (SOAP) |
 | `frontend` | nginx 1.27 (build con Node 22) | La SPA en React (ver más abajo) |
 
-### Credenciales del entorno local de demo
+### Credenciales del entorno local
 
-Son valores **solo para este entorno local** y están en `docker-compose.yml`. Para
-cambiarlos sin tocar el repo, copiar `.env.example` como `.env` y completarlo.
+Ningún usuario ni contraseña se publica en este README. Cada uno se configura en el `.env` de
+la máquina, que no se versiona (`scripts/iniciar.sh` lo crea a partir de `.env.example`):
 
-| Uso | Usuario | Clave |
-|---|---|---|
-| Administrador de MediConecta | `admin@mediconecta.com` | `admin1234` |
-| Panel del legado de obras sociales | — | `padron-demo` |
-| API key de la pasarela de pagos | — | `pagos-demo` |
-| Consola de Artemis | `artemis` | `artemis` |
-| Cuenta de WildFly para publicar en el broker | `mediconecta-publicador` | la de `ARTEMIS_PUB_PASSWORD` en `.env` |
-| Cuenta de WildFly para consumir del broker | `mediconecta-consumidor` | la de `ARTEMIS_CON_PASSWORD` en `.env` |
+| Uso | Variables del `.env` |
+|---|---|
+| Administrador de MediConecta | `MEDICONECTA_ADMIN_EMAIL` y `MEDICONECTA_ADMIN_PASSWORD` |
+| Panel del legado de obras sociales | `OBRASSOCIALES_ADMIN_KEY` |
+| API key de la pasarela de pagos | `PAGOS_API_KEY` |
+| Consola de Artemis | `ARTEMIS_USER` y `ARTEMIS_PASSWORD` |
+| Cuentas de WildFly para publicar y consumir en el broker | `ARTEMIS_PUB_USER` / `ARTEMIS_PUB_PASSWORD` y `ARTEMIS_CON_USER` / `ARTEMIS_CON_PASSWORD` |
+
+Si una variable queda vacía, `docker-compose.yml` usa un valor de prueba que sirve solo para
+este entorno local. Para cualquier otro entorno hay que completarlas todas.
 
 Los pacientes se registran desde la aplicación; los profesionales los crea el administrador.
 
@@ -245,7 +247,7 @@ mvn test-compile org.pitest:pitest-maven:mutationCoverage
 
 # Contra el sistema levantado (scripts/iniciar.sh): API, seguridad, reprueba de pagos y resiliencia
 mvn test -Dapi.base=http://localhost:8080/mediconecta/api \
-  -Dadmin.email=admin@mediconecta.com -Dadmin.password=admin1234
+  -Dadmin.email=EMAIL_ADMIN -Dadmin.password=PASSWORD_ADMIN   # los del administrador de tu .env
 
 # Carga (k6): 50 usuarios durante 5 minutos sobre los 3 endpoints criticos; resumen en carga/resultados/
 docker run --rm -i --network host -v "$PWD/carga:/carga" grafana/k6:0.55.0 run /carga/mediconecta.js
