@@ -109,6 +109,24 @@ class TurnoServiceTest {
         }
 
         @Test
+        void alReservarOtroHorarioSeLiberaLaReservaAnteriorDelMismoPaciente() {
+            Turno anterior = turno(EstadoTurno.RESERVADO_TEMPORAL, 3);
+            anterior.setPacienteId(PACIENTE);
+            anterior.setHoldExpiraEn(LocalDateTime.now().plusMinutes(3));
+            when(usuarioService.existeUsuario(PACIENTE)).thenReturn(true);
+            when(turnoRepository.buscarPorId(TURNO)).thenReturn(turno(EstadoTurno.DISPONIBLE, 2));
+            when(turnoRepository.listarReservasActivasDe(org.mockito.ArgumentMatchers.eq(PACIENTE), org.mockito.ArgumentMatchers.eq(TURNO), any()))
+                    .thenReturn(java.util.List.of(anterior));
+
+            service.reservarTemporalmente(PACIENTE, TURNO);
+
+            // Una sola reserva por paciente (D-32): la anterior vuelve a estar disponible.
+            assertEquals(EstadoTurno.DISPONIBLE, anterior.getEstado());
+            org.junit.jupiter.api.Assertions.assertNull(anterior.getPacienteId());
+            verify(turnoRepository).actualizar(anterior);
+        }
+
+        @Test
         void unaReservaVencidaDeOtroCuentaComoDisponible() {
             Turno t = turno(EstadoTurno.RESERVADO_TEMPORAL, 2);
             t.setPacienteId(99L);
@@ -129,7 +147,7 @@ class TurnoServiceTest {
         void turnoInexistenteOcupadoOPasado() {
             when(usuarioService.existeUsuario(PACIENTE)).thenReturn(true);
             when(turnoRepository.buscarPorId(TURNO)).thenReturn(null);
-            assertThrows(ConflictoTurnoException.class, () -> service.reservarTemporalmente(PACIENTE, TURNO));
+            assertThrows(ar.com.mediconecta.config.RecursoNoEncontradoException.class, () -> service.reservarTemporalmente(PACIENTE, TURNO)); // 404 (D-29)
 
             Turno retenido = turno(EstadoTurno.RESERVADO_TEMPORAL, 2);
             retenido.setHoldExpiraEn(LocalDateTime.now().plusMinutes(3));
@@ -307,7 +325,7 @@ class TurnoServiceTest {
         @Test
         void sinReservaActiva() {
             when(turnoRepository.buscarPorId(TURNO)).thenReturn(null);
-            assertThrows(ConflictoTurnoException.class, () -> service.confirmarTurno(TURNO, false));
+            assertThrows(ar.com.mediconecta.config.RecursoNoEncontradoException.class, () -> service.confirmarTurno(TURNO, false)); // 404 (D-29)
 
             when(turnoRepository.buscarPorId(TURNO)).thenReturn(turno(EstadoTurno.DISPONIBLE, 2));
             assertThrows(TransicionInvalidaException.class, () -> service.confirmarTurno(TURNO, false));
@@ -461,10 +479,11 @@ class TurnoServiceTest {
         @Test
         void validaciones() {
             when(turnoRepository.buscarPorId(TURNO)).thenReturn(null);
-            assertThrows(ConflictoTurnoException.class, () -> service.reprogramarTurno(PROFESIONAL, TURNO, nueva));
+            assertThrows(ar.com.mediconecta.config.RecursoNoEncontradoException.class, () -> service.reprogramarTurno(PROFESIONAL, TURNO, nueva));
 
+            // De otro profesional: el mismo 404 que inexistente (D-29).
             when(turnoRepository.buscarPorId(TURNO)).thenReturn(turno(EstadoTurno.CONFIRMADO, 48));
-            assertThrows(DatosTurnoInvalidosException.class, () -> service.reprogramarTurno(99L, TURNO, nueva));
+            assertThrows(ar.com.mediconecta.config.RecursoNoEncontradoException.class, () -> service.reprogramarTurno(99L, TURNO, nueva));
 
             when(turnoRepository.buscarPorId(TURNO)).thenReturn(turno(EstadoTurno.CANCELADO, 48));
             assertThrows(TransicionInvalidaException.class, () -> service.reprogramarTurno(PROFESIONAL, TURNO, nueva));

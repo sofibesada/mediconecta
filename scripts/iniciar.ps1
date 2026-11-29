@@ -55,6 +55,7 @@ foreach ($l in [System.IO.File]::ReadAllLines($rutaEnv)) { $lineas.Add($l.TrimEn
 $obligatorias = [ordered]@{
     'ARTEMIS_PUB_PASSWORD'        = { New-Contrasena }
     'ARTEMIS_CON_PASSWORD'        = { New-Contrasena }
+    'MEDICONECTA_ADMIN_PASSWORD'  = { New-Contrasena }
     'MEDICONECTA_CLAVE_DATOS'     = { New-ClaveBase64 }
     'MEDICONECTA_CLAVE_RESPALDOS' = { New-ClaveBase64 }
 }
@@ -102,8 +103,8 @@ MediConecta esta listo.
   Consola del broker        http://localhost:8161/console
   Panel del legado (SOAP)   http://localhost:8080/obras-sociales-mock/admin.html
 
-  Administrador: MEDICONECTA_ADMIN_EMAIL y MEDICONECTA_ADMIN_PASSWORD de tu .env
-  (si estan vacias, los valores de prueba de docker-compose.yml).
+  Administrador: el email de MEDICONECTA_ADMIN_EMAIL (o admin@mediconecta.com) y la
+  contrasena de MEDICONECTA_ADMIN_PASSWORD, las dos en tu .env.
   Los pacientes se registran desde la aplicacion.
 
 Para apagar:  docker compose down      (con -v tambien se borra la base)

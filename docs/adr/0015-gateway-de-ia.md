@@ -31,7 +31,7 @@ Toda consulta pasa por **`GatewayIA`** (patrón Gateway). Ningún otro código l
 | `GatewayIA` | Controles antes y después de consultar al proveedor, corte a los 5 s y respaldo |
 | `ProveedorIA` | Interfaz del modelo. El gateway no sabe cuál hay detrás |
 | `ProveedorSimulado` | Por defecto. Palabras clave, sin red ni costo. Permite simular una falla (`lento` / `caido`) |
-| `ProveedorClaude` | Claude (Anthropic) con el SDK oficial `anthropic-java`, modelo `claude-opus-5-5`, esfuerzo bajo y sin reintentos |
+| `ProveedorClaude` | Claude (Anthropic) con el SDK oficial `anthropic-java`, modelo `claude-haiku-5-5` (el rápido: con uno más grande la respuesta podía pasar los 5 s y caer siempre en el respaldo), esfuerzo bajo y sin reintentos |
 | `LimiteDeConsultas` | 5 consultas por minuto por paciente → **429** con `Retry-After` |
 
 **Antes de consultar:**
@@ -64,7 +64,7 @@ Clínica médica, marcada como «Sugerencia general». La pantalla nunca queda s
 |---|---|
 | `MEDICONECTA_IA_PROVEEDOR` | `simulado` (`claude` para usar Claude) |
 | `ANTHROPIC_API_KEY` | vacía. Va solo en el `.env`, nunca en el repositorio. Sin clave se usa el simulado |
-| `MEDICONECTA_IA_MODELO` | `claude-opus-5-5` |
+| `MEDICONECTA_IA_MODELO` | `claude-haiku-5-5` |
 | `MEDICONECTA_IA_CONSULTAS_POR_MINUTO` | `5` |
 | `mediconecta.ia.simularFalla` | sin valor; `lento` o `caido` para la demo, se cambia en vivo con jboss-cli |
 

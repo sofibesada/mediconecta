@@ -126,11 +126,17 @@ public class TurnoService implements ITurnoService {
         }
         Turno turno = turnoRepository.buscarPorId(turnoId);
         if (turno == null) {
-            throw new ConflictoTurnoException("El turno no está disponible");
+            throw new ar.com.mediconecta.config.RecursoNoEncontradoException(); // 404, no 409 (D-29)
         }
         // El estado decide si se puede: DISPONIBLE si, RESERVADO_TEMPORAL solo si la reserva
         // anterior vencio; cualquier otro, 409.
         turno.reservar(pacienteId, LocalDateTime.now().plusMinutes(MINUTOS_HOLD));
+        // Una sola reserva por paciente: si tenía otro horario retenido, se libera (D-32). Antes
+        // podía bloquear varios horarios a la vez durante los 5 minutos.
+        for (Turno anterior : turnoRepository.listarReservasActivasDe(pacienteId, turnoId, LocalDateTime.now())) {
+            anterior.liberar();
+            turnoRepository.actualizar(anterior);
+        }
         return turnoRepository.actualizar(turno);
     }
 
@@ -164,7 +170,7 @@ public class TurnoService implements ITurnoService {
     public Turno confirmarTurno(Long turnoId, boolean particular) {
         Turno turno = turnoRepository.buscarPorId(turnoId);
         if (turno == null) {
-            throw new ConflictoTurnoException("El turno no tiene una reserva temporal activa");
+            throw new ar.com.mediconecta.config.RecursoNoEncontradoException(); // 404, no 409 (D-29)
         }
         if (turno.holdVencido()) {
             // ConflictoTurnoException es rollback = false: la liberacion del horario SI se guarda.
@@ -296,11 +302,9 @@ public class TurnoService implements ITurnoService {
     @RolesAllowed(Roles.PROFESIONAL)
     public Turno reprogramarTurno(Long profesionalId, Long turnoId, LocalDateTime nuevaFecha) {
         Turno turno = turnoRepository.buscarPorId(turnoId);
-        if (turno == null) {
-            throw new ConflictoTurnoException("Turno no encontrado");
-        }
-        if (!turno.getProfesionalId().equals(profesionalId)) {
-            throw new DatosTurnoInvalidosException("Solo el profesional del turno puede reprogramarlo");
+        // Inexistente o de otro profesional: 404 igual en los dos casos, sin confirmar que existe (D-29).
+        if (turno == null || !turno.getProfesionalId().equals(profesionalId)) {
+            throw new ar.com.mediconecta.config.RecursoNoEncontradoException();
         }
         if (nuevaFecha == null || !nuevaFecha.isAfter(LocalDateTime.now())) {
             throw new DatosTurnoInvalidosException("La nueva fecha tiene que ser futura");

@@ -105,8 +105,9 @@ class NotificacionServiceTest {
 
         service.marcarLeida(PACIENTE, 9L);
         assertTrue(n.isLeida());
-        assertThrows(IllegalArgumentException.class, () -> service.marcarLeida(PROFESIONAL, 9L));
-        assertThrows(IllegalArgumentException.class, () -> service.marcarLeida(PACIENTE, 10L));
+        // Ajena o inexistente: el mismo 404, sin confirmar que existe (D-29).
+        assertThrows(ar.com.mediconecta.config.RecursoNoEncontradoException.class, () -> service.marcarLeida(PROFESIONAL, 9L));
+        assertThrows(ar.com.mediconecta.config.RecursoNoEncontradoException.class, () -> service.marcarLeida(PACIENTE, 10L));
     }
 
     @Test

@@ -82,11 +82,11 @@ public class HistoriaClinicaResource {
     @GET
     @Path("/{pacienteId}")
     @Produces(MediaType.APPLICATION_JSON)
-    public HistoriaClinica consultar(@PathParam("pacienteId") Long pacienteId) {
+    public HistoriaClinicaResponse consultar(@PathParam("pacienteId") Long pacienteId) {
         exigirConsulta(pacienteId, Recurso.HISTORIA_CLINICA);
         HistoriaClinica historia = historiaClinicaService.consultarHistoria(pacienteId);
         auditar(pacienteId, Recurso.HISTORIA_CLINICA, Resultado.AUTORIZADO);
-        return historia;
+        return HistoriaClinicaResponse.from(historia); // DTO, no la entidad (ADR 0010)
     }
 
     /**

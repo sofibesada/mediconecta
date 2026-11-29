@@ -90,7 +90,19 @@ public class TurnoResource {
     @Path("/disponibilidad/{profesionalId}")
     @Produces(MediaType.APPLICATION_JSON)
     public List<TurnoResponse> consultarDisponibilidad(@PathParam("profesionalId") Long profesionalId) {
-        return aResponse(turnoService.consultarDisponibilidad(profesionalId));
+        List<TurnoResponse> horarios = aResponse(turnoService.consultarDisponibilidad(profesionalId));
+        // La disponibilidad es pública para cualquier paciente: incluye horarios con una reserva
+        // vencida que todavía conservan al paciente anterior. No se muestra nada de él (D-30).
+        for (TurnoResponse r : horarios) {
+            r.pacienteId = null;
+            r.pacienteNombre = null;
+            r.obraSocial = null;
+            r.codigoAutorizacion = null;
+            r.importeCopago = null;
+            r.importeObraSocial = null;
+            r.pago = null;
+        }
+        return horarios;
     }
 
     @GET
@@ -163,7 +175,12 @@ public class TurnoResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response reprogramar(@PathParam("turnoId") Long turnoId, ReprogramarTurnoRequest request,
                                 @HeaderParam("If-Match") String ifMatch) {
-        EtagDeTurno.exigirIfMatch(ifMatch, turnoService.buscarTurno(turnoId));
+        // Primero la titularidad (404 igual que inexistente), después la versión: si no, un If-Match
+        // sobre un turno ajeno respondía 412 y confirmaba que existe (D-29).
+        Turno actual = turnoService.buscarTurno(turnoId);
+        usuarioActual.exigir(actual != null && usuarioActual.esElMismo(actual.getProfesionalId()),
+                "Solo el profesional del turno puede reprogramarlo");
+        EtagDeTurno.exigirIfMatch(ifMatch, actual);
         return conEtag(turnoService.reprogramarTurno(usuarioActual.id(), turnoId, request.fechaHora));
     }
 

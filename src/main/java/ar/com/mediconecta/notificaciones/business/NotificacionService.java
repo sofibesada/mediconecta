@@ -116,7 +116,7 @@ public class NotificacionService implements INotificacionService {
         Notificacion n = repository.buscarPorId(notificacionId);
         // Un usuario solo puede marcar sus propias notificaciones.
         if (n == null || !n.getUsuarioId().equals(usuarioId)) {
-            throw new IllegalArgumentException("Notificación inexistente");
+            throw new ar.com.mediconecta.config.RecursoNoEncontradoException(); // 404 igual que inexistente (D-29)
         }
         n.setLeida(true);
     }

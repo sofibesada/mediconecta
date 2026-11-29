@@ -22,7 +22,16 @@ cd "$(dirname "$0")/.."
 
 RONDAS="${RONDAS:-3}"
 API="${API_BASE:-http://localhost:8080/mediconecta/api}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin1234}"
+# La contraseña del administrador no está en el repositorio: se toma del entorno o del .env.
+desde_env() { [ -f .env ] && grep -E "^$1=" .env | head -1 | cut -d= -f2- | tr -d '\r'; }
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-${MEDICONECTA_ADMIN_PASSWORD:-$(desde_env MEDICONECTA_ADMIN_PASSWORD)}}"
+ADMIN_EMAIL="${ADMIN_EMAIL:-${MEDICONECTA_ADMIN_EMAIL:-$(desde_env MEDICONECTA_ADMIN_EMAIL)}}"
+ADMIN_EMAIL="${ADMIN_EMAIL:-admin@mediconecta.com}"
+if [ -z "$ADMIN_PASSWORD" ]; then
+  echo "Falta la contraseña del administrador (MEDICONECTA_ADMIN_PASSWORD en el entorno o en .env)" >&2
+  exit 1
+fi
+export ADMIN_PASSWORD ADMIN_EMAIL
 SALIDA=target/estabilidad
 rm -rf "$SALIDA"
 mkdir -p "$SALIDA"
@@ -44,7 +53,7 @@ for n in $(seq 1 "$RONDAS"); do
   # Con el mismo entorno que el sistema: las pruebas de resiliencia y pagos usan docker compose,
   # que necesita sus variables.
   mvn -B test -Djacoco.skip=true -Dapi.base="$API" \
-    -Dadmin.email=admin@mediconecta.com -Dadmin.password="$ADMIN_PASSWORD" \
+    -Dadmin.email="$ADMIN_EMAIL" -Dadmin.password="$ADMIN_PASSWORD" \
     -Dwildfly.log="$dir/app.log" > "$dir/maven.log" 2>&1
   maven=$?
   kill "$logs" 2>/dev/null

@@ -64,7 +64,7 @@ if [ ! -f .env ]; then
 fi
 
 generadas=()
-for nombre in ARTEMIS_PUB_PASSWORD ARTEMIS_CON_PASSWORD; do
+for nombre in ARTEMIS_PUB_PASSWORD ARTEMIS_CON_PASSWORD MEDICONECTA_ADMIN_PASSWORD; do
   if [ -z "$(valor_en_env "$nombre")" ]; then
     fijar_en_env "$nombre" "$(contrasena)"
     generadas+=("$nombre")
@@ -108,8 +108,8 @@ MediConecta esta listo.
   Consola del broker        http://localhost:8161/console
   Panel del legado (SOAP)   http://localhost:8080/obras-sociales-mock/admin.html
 
-  Administrador: MEDICONECTA_ADMIN_EMAIL y MEDICONECTA_ADMIN_PASSWORD de tu .env
-  (si estan vacias, los valores de prueba de docker-compose.yml).
+  Administrador: el email de MEDICONECTA_ADMIN_EMAIL (o admin@mediconecta.com) y la
+  contrasena de MEDICONECTA_ADMIN_PASSWORD, las dos en tu .env.
   Los pacientes se registran desde la aplicacion.
 
 Para apagar:  docker compose down      (con -v tambien se borra la base)

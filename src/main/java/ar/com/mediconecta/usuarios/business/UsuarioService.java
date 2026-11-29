@@ -150,7 +150,15 @@ public class UsuarioService implements IUsuarioService {
     @Override
     @PermitAll
     public void sembrarAdmin(String nombre, String email, String password) {
-        if (usuarioRepository.buscarPorEmail(email) != null) {
+        Usuario existente = usuarioRepository.buscarPorEmail(email);
+        if (existente != null) {
+            // La contraseña del administrador es la de la configuración (.env), no una escrita en el
+            // repositorio: si se cambió ahí, se actualiza al arrancar (D-31). Solo la cuenta ADMIN.
+            if (existente.getRol() == RolUsuario.ADMIN && !BCrypt.checkpw(password, existente.getPassword())) {
+                existente.setPassword(BCrypt.hashpw(password, BCrypt.gensalt()));
+                usuarioRepository.actualizar(existente);
+                LOG.info("[Seed] Contraseña del ADMIN actualizada desde la configuración");
+            }
             return;
         }
         Usuario admin = new Usuario();

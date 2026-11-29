@@ -21,7 +21,10 @@ Aplicamos el patrón **Strategy** (paquete `ar.com.mediconecta.turnos.business`)
 
 - `PoliticaCancelacion` es la interfaz, con un solo método: `boolean puedeCancelarse(Turno)`.
 - `PoliticaCancelacionEstandar` exige 24 horas o más entre ahora y la fecha del turno.
-- `PoliticaCancelacionUrgencia` siempre permite cancelar.
+- `PoliticaCancelacionUrgencia` siempre permite cancelar. **En esta versión ningún flujo marca un
+  turno como urgente** (el campo `urgente` existe y la política está probada en
+  `TurnoServiceTest.unaUrgenciaSePuedeCancelarSiempre`, pero ni la API ni la pantalla lo fijan):
+  queda como extensión para cuando se agreguen turnos de guardia o sobreturnos.
 - `PoliticaCancelacionProfesional` (desde el 29/11, D-25): cuando cancela el profesional del
   turno no se exige la anticipación de 24 horas, solo que el turno no haya empezado. El
   paciente no tiene la culpa: recibe el aviso y la devolución completa del pago.

@@ -258,6 +258,25 @@ class UsuarioServiceTest {
         }
 
         @Test
+        void laContrasenaDelAdminSeSincronizaConLaConfiguracion() {
+            Usuario admin = usuario(1L, RolUsuario.ADMIN, "vieja");
+            when(repo.buscarPorEmail("admin@test.local")).thenReturn(admin);
+
+            service.sembrarAdmin("Admin", "admin@test.local", "nueva"); // se cambió en el .env (D-31)
+            assertTrue(BCrypt.checkpw("nueva", admin.getPassword()));
+            verify(repo).actualizar(admin);
+
+            service.sembrarAdmin("Admin", "admin@test.local", "nueva"); // ya coincide: no se toca
+            verify(repo).actualizar(admin);
+
+            Usuario paciente = usuario(2L, RolUsuario.PACIENTE, "suya");
+            when(repo.buscarPorEmail("otro@test.local")).thenReturn(paciente);
+            service.sembrarAdmin("Admin", "otro@test.local", "nueva"); // nunca se pisa otra cuenta
+            assertTrue(BCrypt.checkpw("suya", paciente.getPassword()));
+            verify(repo, never()).actualizar(paciente);
+        }
+
+        @Test
         void nombres() {
             Usuario p = usuario(5L, RolUsuario.PACIENTE, "x");
             p.setNombre("Ana");

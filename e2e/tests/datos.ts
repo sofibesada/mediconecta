@@ -6,7 +6,12 @@ import { APIRequestContext, Page, expect } from "@playwright/test";
  */
 export const API = process.env.API_URL ?? "http://localhost:8080/mediconecta/api";
 export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "admin@mediconecta.com";
-export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "admin1234";
+// La contraseña del administrador no está en el repositorio: sale del entorno (la del .env o
+// la que genera el CI en cada corrida).
+export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? process.env.MEDICONECTA_ADMIN_PASSWORD ?? "";
+if (!ADMIN_PASSWORD) {
+  throw new Error("Falta ADMIN_PASSWORD (o MEDICONECTA_ADMIN_PASSWORD): la del administrador del .env");
+}
 
 export type Sesion = { id: number; nombre: string; email: string; password: string; token: string };
 

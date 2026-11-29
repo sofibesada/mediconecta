@@ -267,6 +267,30 @@ class RepruebaPagosApiTest {
         assertEquals("CONFIRMADO", con(tokenPaciente).get("/turnos/" + segundo).path("estado"));
     }
 
+    /**
+     * D-30: un horario con la reserva vencida aparece en la disponibilidad (cualquiera lo puede
+     * tomar), pero sin ningún dato del paciente que lo había reservado. Y el timer lo libera.
+     */
+    @Test
+    void rp11_laDisponibilidadNoMuestraAlPacienteDeUnaReservaVencidaYElTimerLaLibera() throws Exception {
+        long turno = publicar();
+        con(tokenPaciente).post("/turnos/" + turno + "/reservar").then().statusCode(200);
+        // La reserva vence en 5 min (hora de la clínica): se la corre 20 min para atrás.
+        sql("UPDATE turnos SET hold_expira_en = hold_expira_en - interval '20 minutes' WHERE id = " + turno);
+
+        long profesionalId = ((Number) con(tokenProfesional).get("/perfil").path("id")).longValue();
+        List<Map<String, Object>> horarios = con(tokenPaciente).get("/turnos/disponibilidad/" + profesionalId)
+                .then().statusCode(200).extract().jsonPath().getList("$");
+        Map<String, Object> vencido = horarios.stream().filter(h -> ((Number) h.get("id")).longValue() == turno).findFirst().orElse(null);
+        if (vencido != null) { // si el timer ya lo liberó, tampoco hay datos del paciente
+            assertEquals(null, vencido.get("pacienteId"));
+            assertEquals(null, vencido.get("pacienteNombre"));
+        }
+        esperar(90, () -> "DISPONIBLE".equals(con(tokenProfesional).get("/turnos/" + turno).path("estado")),
+                "la reserva vencida no se liberó");
+        org.junit.jupiter.api.Assertions.assertNull(con(tokenProfesional).get("/turnos/" + turno).path("pacienteId"));
+    }
+
     // ---------------------------------------------------------------- ayudas
 
     /** Prepara datos de prueba directamente en la base del sistema levantado (solo datos ficticios). */

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { emailUnico, ingresarPorUI, nuevoPaciente, toast } from "./datos";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, emailUnico, ingresarPorUI, nuevoPaciente, toast } from "./datos";
 
 test.describe("HU-01 Registro e ingreso", () => {
   test("E2E-01 un paciente nuevo se registra y queda con la sesión iniciada", async ({ page }) => {
@@ -31,7 +31,7 @@ test.describe("HU-01 Registro e ingreso", () => {
 test.describe("HU-02 Alta de profesionales", () => {
   test("E2E-03 el profesional creado por el admin cambia la contraseña temporal al ingresar", async ({ page }) => {
     const email = emailUnico("alta");
-    await ingresarPorUI(page, process.env.ADMIN_EMAIL ?? "admin@mediconecta.com", process.env.ADMIN_PASSWORD ?? "admin1234");
+    await ingresarPorUI(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await expect(page.locator("#dashSaludo")).toContainText("Hola");
     await page.locator("#navPrincipal").getByText("Administración", { exact: true }).click();
     await page.getByLabel("Nombre").fill("Dr. Alta E2E");

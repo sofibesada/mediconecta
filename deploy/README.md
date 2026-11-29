@@ -208,7 +208,7 @@ el `pom.xml`.
 | `mediconecta.recordatorio.horas` | Con cuántas horas de anticipación se avisa un turno | `24` |
 | `mediconecta.ia.proveedor` | Proveedor del orientador de IA: `simulado` o `claude` (también `MEDICONECTA_IA_PROVEEDOR`) | `simulado` |
 | `mediconecta.ia.apiKey` | API key de Anthropic, solo para `claude` (también `ANTHROPIC_API_KEY`) | sin valor: se usa el simulado |
-| `mediconecta.ia.modelo` | Modelo de Claude (también `MEDICONECTA_IA_MODELO`) | `claude-opus-5-5` |
+| `mediconecta.ia.modelo` | Modelo de Claude (también `MEDICONECTA_IA_MODELO`) | `claude-haiku-5-5` (rápido: la respuesta tiene que llegar en menos de 5 s) |
 | `mediconecta.ia.consultasPorMinuto` | Consultas al orientador por paciente y por minuto (también `MEDICONECTA_IA_CONSULTAS_POR_MINUTO`) | `5` |
 | `mediconecta.login.maxFallidos` | Intentos fallidos de ingreso a una cuenta antes de responder 429 (también `MEDICONECTA_LOGIN_MAX_FALLIDOS`) | `5` |
 | `mediconecta.login.ventanaSegundos` | Ventana en que se cuentan esos intentos (también `MEDICONECTA_LOGIN_VENTANA_SEGUNDOS`) | `900` (15 min) |

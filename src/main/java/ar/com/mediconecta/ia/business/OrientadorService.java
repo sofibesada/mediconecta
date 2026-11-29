@@ -29,7 +29,7 @@ import java.util.logging.Logger;
  * Configuracion (system property de WildFly o variable de entorno):
  *   mediconecta.ia.proveedor / MEDICONECTA_IA_PROVEEDOR         simulado (defecto) | claude
  *   mediconecta.ia.apiKey / ANTHROPIC_API_KEY                   solo para claude
- *   mediconecta.ia.modelo / MEDICONECTA_IA_MODELO               defecto claude-opus-5-5
+ *   mediconecta.ia.modelo / MEDICONECTA_IA_MODELO               defecto claude-haiku-5-5
  *   mediconecta.ia.consultasPorMinuto / MEDICONECTA_IA_CONSULTAS_POR_MINUTO   defecto 5
  */
 @Singleton

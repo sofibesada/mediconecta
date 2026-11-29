@@ -17,7 +17,11 @@ import { check, sleep } from "k6";
 
 const BASE = __ENV.BASE || "https://localhost:8443/mediconecta/api";
 const ADMIN_EMAIL = __ENV.ADMIN_EMAIL || "admin@mediconecta.com";
-const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD || "admin1234";
+// La contraseña del administrador no está en el repositorio: se pasa con -e ADMIN_PASSWORD=...
+const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD;
+if (!ADMIN_PASSWORD) {
+  throw new Error("Falta ADMIN_PASSWORD: la del administrador (-e ADMIN_PASSWORD=...)");
+}
 const USUARIOS = Number(__ENV.USUARIOS || 50);
 const DURACION = __ENV.DURACION || "5m";
 const PROFESIONALES = 5;

@@ -71,6 +71,25 @@ public class TurnoRepository {
     }
 
     /** Turnos confirmados que empiezan entre desde y hasta y todavia no tienen recordatorio para esa fecha. */
+    /** Reservas temporales vigentes del paciente, salvo la del turno indicado (D-32). */
+    public List<Turno> listarReservasActivasDe(Long pacienteId, Long salvoTurnoId, LocalDateTime ahora) {
+        return em.createQuery("SELECT t FROM Turno t WHERE t.pacienteId = :paciente AND t.id <> :turno"
+                        + " AND t.estado = :reservado AND t.holdExpiraEn >= :ahora", Turno.class)
+                .setParameter("paciente", pacienteId)
+                .setParameter("turno", salvoTurnoId)
+                .setParameter("reservado", EstadoTurno.RESERVADO_TEMPORAL)
+                .setParameter("ahora", ahora)
+                .getResultList();
+    }
+
+    /** Reservas temporales que ya vencieron y todavía conservan al paciente (D-30). */
+    public List<Turno> listarReservasVencidas(LocalDateTime ahora) {
+        return em.createQuery("SELECT t FROM Turno t WHERE t.estado = :reservado AND t.holdExpiraEn < :ahora", Turno.class)
+                .setParameter("reservado", EstadoTurno.RESERVADO_TEMPORAL)
+                .setParameter("ahora", ahora)
+                .getResultList();
+    }
+
     public List<Turno> listarParaRecordatorio(LocalDateTime desde, LocalDateTime hasta) {
         return em.createQuery(
                         "SELECT t FROM Turno t WHERE t.estado = :confirmado AND t.fechaHora > :desde AND t.fechaHora <= :hasta"

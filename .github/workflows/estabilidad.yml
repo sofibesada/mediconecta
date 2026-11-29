@@ -33,6 +33,7 @@ jobs:
         run: |
           v=$(openssl rand -hex 24); echo "::add-mask::$v"; echo "ARTEMIS_PUB_PASSWORD=$v" >> "$GITHUB_ENV"
           v=$(openssl rand -hex 24); echo "::add-mask::$v"; echo "ARTEMIS_CON_PASSWORD=$v" >> "$GITHUB_ENV"
+          v=$(openssl rand -hex 24); echo "::add-mask::$v"; echo "MEDICONECTA_ADMIN_PASSWORD=$v" >> "$GITHUB_ENV"
           v=$(openssl rand -base64 32); echo "::add-mask::$v"; echo "MEDICONECTA_CLAVE_DATOS=$v" >> "$GITHUB_ENV"
           v=$(openssl rand -base64 32); echo "::add-mask::$v"; echo "MEDICONECTA_CLAVE_RESPALDOS=$v" >> "$GITHUB_ENV"
           v=$(openssl rand -hex 32); echo "::add-mask::$v"; echo "MEDICONECTA_JWT_SECRET=$v" >> "$GITHUB_ENV"

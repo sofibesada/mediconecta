@@ -501,6 +501,45 @@ class SeguridadApiTest {
     }
 
     @Test
+    void sec04l_otroProfesionalNoReprogramaNiConfirmaLaExistenciaDelTurno() {
+        String sufijo = String.valueOf(System.nanoTime());
+        String email = "sec_prof2_" + sufijo + "@test.local";
+        con(tokenAdmin).body(json(Map.of("nombre", "Otro Profesional", "email", email, "passwordTemporal", "Temp1234")))
+                .post("/admin/profesionales").then().statusCode(200);
+        String temporal = login(email, "Temp1234").path("token");
+        String otro = con(temporal).body(json(Map.of("passwordActual", "Temp1234", "passwordNueva", "Prueba1234")))
+                .post("/usuarios/cambiar-password").then().statusCode(200).extract().path("token");
+        String nueva = LocalDateTime.now().plusDays(45).withHour(15).withMinute(0).withSecond(0).withNano(0).format(ISO);
+
+        Response ajeno = con(otro).header("If-Match", "\"0\"").body(json(Map.of("fechaHora", nueva))).put("/turnos/" + turnoDeA + "/reprogramar");
+        Response inexistente = con(otro).body(json(Map.of("fechaHora", nueva))).put("/turnos/" + ID_INEXISTENTE + "/reprogramar");
+        evidencia("SEC-04", "Otro profesional reprograma el turno de A vs un turno inexistente", "PUT /turnos/{id}/reprogramar",
+                "404 igual en los dos casos (antes 400 «Solo el profesional del turno…» y 409)", ajeno, "inexistente: " + inexistente.statusCode());
+        assertEquals(404, ajeno.statusCode(), "también con If-Match: primero la titularidad, después la versión");
+        assertEquals(404, inexistente.statusCode());
+        assertEquals(inexistente.asString(), ajeno.asString(), "la respuesta no tiene que distinguir ajeno de inexistente");
+    }
+
+    @Test
+    void sec04m_turnosYNotificacionesInexistentesOAjenos_responden404() {
+        Response reservar = con(pacienteB.token()).post("/turnos/" + ID_INEXISTENTE + "/reservar");
+        Response confirmar = con(pacienteB.token()).post("/turnos/" + ID_INEXISTENTE + "/confirmar");
+        List<Number> deA = con(pacienteA.token()).get("/notificaciones").then().statusCode(200).extract().jsonPath().getList("id", Number.class);
+        Response ajena = deA.isEmpty() ? null : con(pacienteB.token()).post("/notificaciones/" + deA.get(0).longValue() + "/leida");
+        Response inexistente = con(pacienteB.token()).post("/notificaciones/" + ID_INEXISTENTE + "/leida");
+        evidencia("SEC-04", "Reservar y confirmar un turno inexistente; marcar leída una notificación ajena o inexistente",
+                "POST /turnos/{id}/reservar, /confirmar y POST /notificaciones/{id}/leida", "404 en todos (antes 409 y 400)", reservar,
+                "confirmar: " + confirmar.statusCode() + ", notificación ajena: " + (ajena == null ? "-" : ajena.statusCode())
+                        + ", inexistente: " + inexistente.statusCode());
+        assertEquals(404, reservar.statusCode());
+        assertEquals(404, confirmar.statusCode());
+        assertEquals(404, inexistente.statusCode());
+        assertFalse(deA.isEmpty(), "A tiene que tener al menos el aviso de su turno confirmado");
+        assertEquals(404, ajena.statusCode());
+        assertEquals(inexistente.asString(), ajena.asString());
+    }
+
+    @Test
     void sec03g_camposControladosPorElServidor_seIgnoranEnTurnosPagosYPerfil() {
         // Turno: el profesional manda estado, paciente e importe; el servidor los decide.
         String fecha = LocalDateTime.now().plusDays(70).withHour(9).withMinute(10).withSecond(0).withNano(0).format(ISO);

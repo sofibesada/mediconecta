@@ -17,12 +17,16 @@ import java.util.stream.Collectors;
  *
  * - Sin reintentos y con el mismo limite de tiempo que el gateway: si no contesta a tiempo,
  *   el paciente ve el respaldo en lugar de esperar.
+ * - Modelo por defecto Claude Haiku 5.5: es el modelo rapido para clasificaciones cortas. Con un
+ *   modelo mas grande la respuesta podia pasar los 5 s del gateway y caer siempre en el respaldo.
  * - Esfuerzo bajo: es una clasificacion corta, no hace falta razonar mucho (menos costo y demora).
+ * - MAX_TOKENS es solo un tope de seguridad (el modelo no lo ve); bajarlo no acelera la respuesta
+ *   y podria cortarla a la mitad.
  * - Si el modelo rechaza la consulta (stop reason "refusal") se trata como falla: respaldo.
  */
 public class ProveedorClaude implements ProveedorIA {
 
-    public static final String MODELO_POR_DEFECTO = "claude-opus-5-5";
+    public static final String MODELO_POR_DEFECTO = "claude-haiku-5-5";
     private static final long MAX_TOKENS = 1024;
 
     private final AnthropicClient cliente;
