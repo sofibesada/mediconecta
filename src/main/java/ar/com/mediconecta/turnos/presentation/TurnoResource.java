@@ -178,7 +178,8 @@ public class TurnoResource {
                         || usuarioActual.esElMismo(turno.getProfesionalId()) || usuarioActual.es(Roles.ADMIN),
                 "Solo podés cancelar tus propios turnos");
         EtagDeTurno.exigirIfMatch(ifMatch, turno);
-        turnoService.cancelarTurno(turnoId);
+        // El profesional del turno cancela sin la regla de 24 horas (D-25); el paciente, con ella.
+        turnoService.cancelarTurno(turnoId, usuarioActual.esElMismo(turno.getProfesionalId()));
     }
 
     @POST

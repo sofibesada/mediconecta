@@ -264,14 +264,25 @@ public class TurnoService implements ITurnoService {
     @Override
     @RolesAllowed({Roles.PACIENTE, Roles.PROFESIONAL, Roles.ADMIN})
     public void cancelarTurno(Long turnoId) {
+        cancelarTurno(turnoId, false);
+    }
+
+    @Override
+    @RolesAllowed({Roles.PACIENTE, Roles.PROFESIONAL, Roles.ADMIN})
+    public void cancelarTurno(Long turnoId, boolean porElProfesional) {
         Turno turno = turnoRepository.buscarPorId(turnoId);
         if (turno == null) {
             throw new IllegalArgumentException("Turno inexistente");
         }
         // Un turno ya cancelado tambien pasa por el State: Cancelado no admite cancelar (409).
-        PoliticaCancelacion politica = turno.isUrgente()
-                ? new PoliticaCancelacionUrgencia()
-                : new PoliticaCancelacionEstandar();
+        PoliticaCancelacion politica;
+        if (porElProfesional) {
+            politica = new PoliticaCancelacionProfesional();
+        } else if (turno.isUrgente()) {
+            politica = new PoliticaCancelacionUrgencia();
+        } else {
+            politica = new PoliticaCancelacionEstandar();
+        }
         // State + Strategy: el estado decide si admite la cancelacion (un turno finalizado
         // no) y la politica, si todavia hay anticipacion suficiente.
         turno.cancelar(politica::puedeCancelarse);

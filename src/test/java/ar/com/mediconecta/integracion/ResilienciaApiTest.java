@@ -100,7 +100,8 @@ class ResilienciaApiTest {
         try {
             con(tokenPaciente).post("/turnos/" + turno + "/confirmar?particular=true").then().statusCode(200);
             assertEquals("CONFIRMADO", estado(turno), "el turno se confirma aunque la plataforma falle");
-            esperar(20, () -> con(tokenPaciente).get("/turnos/" + turno + "/sala").statusCode() == 200,
+            // Se consulta como profesional: el paciente recibe el link recién cuando paga (D-26).
+            esperar(20, () -> con(tokenProfesional).get("/turnos/" + turno + "/sala").statusCode() == 200,
                     "la sala no se creó en los reintentos");
         } finally {
             Docker.sinPropiedad("videollamadas.mock.fallarPedidos");
@@ -119,7 +120,7 @@ class ResilienciaApiTest {
             Docker.sinPropiedad("videollamadas.mock.fallar");
         }
         assertEquals("CONFIRMADO", estado(turno));
-        assertEquals(404, con(tokenPaciente).get("/turnos/" + turno + "/sala").statusCode(), "sin sala hasta reprocesar la DLQ");
+        assertEquals(404, con(tokenProfesional).get("/turnos/" + turno + "/sala").statusCode(), "sin sala hasta reprocesar la DLQ");
     }
 
     @Test

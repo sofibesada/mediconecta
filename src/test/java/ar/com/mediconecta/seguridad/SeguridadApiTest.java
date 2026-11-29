@@ -338,6 +338,10 @@ class SeguridadApiTest {
                     .post("/turnos").then().statusCode(200).extract().path("id")).longValue();
             con(pacienteA.token()).body(json(Map.of("turnoId", turno))).post("/turnos/agendar").then().statusCode(200);
             con(pacienteA.token()).post("/turnos/" + turno + "/confirmar").then().statusCode(200);
+            // En una teleconsulta el paciente paga antes de entrar (D-26).
+            con(pacienteA.token()).header("Idempotency-Key", "sec04g-" + turno)
+                    .body(json(Map.of("turnoId", turno, "numero", "4111111111111111", "vencimiento", "12/30", "cvv", "123", "titular", "A")))
+                    .post("/pagos").then().statusCode(201);
             for (int i = 0; i < 30 && con(pacienteA.token()).get("/turnos/" + turno + "/sala").statusCode() != 200; i++) {
                 Thread.sleep(500);
             }
@@ -356,6 +360,31 @@ class SeguridadApiTest {
         assertEquals(200, r.statusCode(), "la sala de la teleconsulta de A no estuvo disponible");
         assertEquals(turno, ((Number) r.path("turnoId")).longValue());
         assertNotNull(r.path("url"));
+    }
+
+    @Test
+    void sec04k_teleconsultaSinPagar_elPacienteNoRecibeElLink_elProfesionalSi() throws InterruptedException {
+        String fecha = LocalDateTime.now().plusDays(42).withHour(12).withMinute(0).withSecond(0).withNano(0).format(ISO);
+        long turno = ((Number) con(profesional.token()).body(json(Map.of("fechaHora", fecha, "modalidad", "VIRTUAL")))
+                .post("/turnos").then().statusCode(200).extract().path("id")).longValue();
+        con(pacienteA.token()).body(json(Map.of("turnoId", turno))).post("/turnos/agendar").then().statusCode(200);
+        con(pacienteA.token()).post("/turnos/" + turno + "/confirmar").then().statusCode(200);
+        for (int i = 0; i < 30 && con(profesional.token()).get("/turnos/" + turno + "/sala").statusCode() != 200; i++) {
+            Thread.sleep(500);
+        }
+        Response profesionalEntra = con(profesional.token()).get("/turnos/" + turno + "/sala");
+        Response paciente = con(pacienteA.token()).get("/turnos/" + turno + "/sala");
+        evidencia("D-26", "Teleconsulta con copago sin pagar", "GET /turnos/{id}/sala con token del paciente y del profesional",
+                "paciente 402 sin el link; profesional 200", paciente, "profesional: " + profesionalEntra.statusCode());
+        assertEquals(200, profesionalEntra.statusCode(), "el profesional entra siempre");
+        assertEquals(402, paciente.statusCode());
+        assertFalse(paciente.asString().contains("http"), "no se entrega el link sin pagar");
+        assertSinDatos(paciente);
+
+        con(pacienteA.token()).header("Idempotency-Key", "sec04k-" + turno)
+                .body(json(Map.of("turnoId", turno, "numero", "4111111111111111", "vencimiento", "12/30", "cvv", "123", "titular", "A")))
+                .post("/pagos").then().statusCode(201);
+        assertEquals(200, con(pacienteA.token()).get("/turnos/" + turno + "/sala").statusCode(), "pagado, el paciente entra");
     }
 
     @Test

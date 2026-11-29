@@ -22,8 +22,12 @@ Aplicamos el patrón **Strategy** (paquete `ar.com.mediconecta.turnos.business`)
 - `PoliticaCancelacion` es la interfaz, con un solo método: `boolean puedeCancelarse(Turno)`.
 - `PoliticaCancelacionEstandar` exige 24 horas o más entre ahora y la fecha del turno.
 - `PoliticaCancelacionUrgencia` siempre permite cancelar.
-- `TurnoService.cancelarTurno` elige la estrategia según `turno.isUrgente()` y se la pasa
-  al estado del turno: `turno.cancelar(politica::puedeCancelarse)` (ver ADR 0001).
+- `PoliticaCancelacionProfesional` (desde el 29/11, D-25): cuando cancela el profesional del
+  turno no se exige la anticipación de 24 horas, solo que el turno no haya empezado. El
+  paciente no tiene la culpa: recibe el aviso y la devolución completa del pago.
+- `TurnoService.cancelarTurno` elige la estrategia según quién cancela (el recurso REST le
+  indica si es el profesional del turno) y `turno.isUrgente()`, y se la pasa al estado del
+  turno: `turno.cancelar(politica::puedeCancelarse)` (ver ADR 0001).
 - Si la política no lo permite, el estado lanza `TransicionInvalidaException` con
   "No se puede cancelar: faltan menos de 24hs para el turno", y la API responde **409**.
 

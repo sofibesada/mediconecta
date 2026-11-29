@@ -25,7 +25,10 @@ export function FilaTurno({ turno: t, vistaProfesional, onUnirse, onCancelar, on
       : "Sin paciente aún"
     : "con " + (t.profesionalNombre || "Profesional #" + t.profesionalId);
 
-  const puedeUnirse = onUnirse && t.modalidad === "VIRTUAL" && t.estado === "CONFIRMADO";
+  const esVideollamada = !!onUnirse && t.modalidad === "VIRTUAL" && t.estado === "CONFIRMADO";
+  // En una teleconsulta no hay consultorio donde cobrar: el paciente paga antes de entrar (D-26).
+  const debePagarParaEntrar = esVideollamada && !vistaProfesional && pago.puedePagar;
+  const puedeUnirse = esVideollamada && !debePagarParaEntrar;
   const puedeReprogramar = onReprogramar && (t.estado === "CONFIRMADO" || t.estado === "DISPONIBLE");
   const puedeCancelar = onCancelar && t.estado !== "CANCELADO" && t.estado !== "FINALIZADO";
 
@@ -56,16 +59,22 @@ export function FilaTurno({ turno: t, vistaProfesional, onUnirse, onCancelar, on
             </span>
           )
         )}
+        {debePagarParaEntrar && <div className="fila-detalle">Para entrar a la videollamada, primero pagá la consulta.</div>}
         {children}
       </div>
-      {(onDetalle || puedeUnirse || puedeReprogramar || puedeCancelar) && (
+      {(onDetalle || esVideollamada || puedeReprogramar || puedeCancelar) && (
         <div className="fila-acciones">
           {onDetalle && (
             <button type="button" className="btn-secondary btn-sm" aria-expanded={!!detalleAbierto} onClick={() => onDetalle(t)}>
               {detalleAbierto ? "Ocultar detalle" : "Ver detalle"}
             </button>
           )}
-          {puedeUnirse && (
+          {debePagarParaEntrar && onDetalle && !detalleAbierto && (
+            <button type="button" className="btn-primary btn-sm" onClick={() => onDetalle(t)}>
+              Pagá para unirte
+            </button>
+          )}
+          {puedeUnirse && onUnirse && (
             <button type="button" className="btn-primary btn-sm" onClick={() => onUnirse(t)}>
               Unirse a la videollamada
             </button>

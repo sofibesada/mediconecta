@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useAccion, useRevisarNotificacionesPronto, useToast, useUsuario } from "../app/hooks";
-import { usePublicarHorarioMutation, useReprogramarTurnoMutation, useTurnosDeProfesionalQuery } from "../api/mediconectaApi";
+import { useCancelarTurnoMutation, usePublicarHorarioMutation, useReprogramarTurnoMutation, useTurnosDeProfesionalQuery } from "../api/mediconectaApi";
+import { mensajeDeError } from "../api/baseQuery";
 import type { Modalidad, Turno } from "../api/tipos";
 import { Actualizar, BotonAccion, ContenidoDeLista, Encabezado, Lista, Pantalla } from "../components/comunes";
 import { FilaTurno } from "../components/FilaTurno";
@@ -19,6 +20,25 @@ export function MiAgenda() {
   const unirse = useVideollamada();
   const turnos = useTurnosDeProfesionalQuery(usuario.id);
   const [reprogramando, setReprogramando] = useState<number | null>(null);
+  const toast = useToast();
+  const revisarPronto = useRevisarNotificacionesPronto();
+  const [cancelar] = useCancelarTurnoMutation();
+
+  // El profesional puede cancelar aunque falten menos de 24 horas (D-25): al paciente se le
+  // avisa y, si ya pagó, se le devuelve el pago completo.
+  async function cancelarTurno(t: Turno) {
+    const aviso = t.pacienteNombre
+      ? `¿Cancelar el turno de ${t.pacienteNombre}? Le va a llegar un aviso y, si ya lo pagó, se le devuelve el pago.`
+      : "¿Cancelar este horario disponible?";
+    if (!window.confirm(aviso)) return;
+    try {
+      await cancelar({ id: t.id, version: t.version }).unwrap();
+      toast("Turno cancelado", "ok");
+      revisarPronto();
+    } catch (e) {
+      toast(mensajeDeError(e), "err");
+    }
+  }
 
   return (
     <Pantalla id="miAgenda">
@@ -35,6 +55,7 @@ export function MiAgenda() {
                 vistaProfesional
                 onUnirse={unirse}
                 onReprogramar={() => setReprogramando(reprogramando === t.id ? null : t.id)}
+                onCancelar={cancelarTurno}
               >
                 {reprogramando === t.id && <Reprogramar turno={t} onCerrar={() => setReprogramando(null)} />}
               </FilaTurno>

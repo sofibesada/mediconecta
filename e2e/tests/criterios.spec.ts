@@ -205,6 +205,30 @@ test.describe("HU-05 Cancelar un turno", () => {
     await esperarAviso(request, prof, "Turno cancelado");
   });
 
+  test("D-25 el profesional cancela un turno pagado aunque falten menos de 24 horas y al paciente se le devuelve", async ({ page, request }) => {
+    const prof = await nuevoProfesional(request, "Dr. Imprevisto E2E");
+    const pac = await nuevoPaciente(request, "Paciente Imprevisto");
+    const t = await turnoConfirmado(request, prof, pac, 5);
+    const pago = await request.post(`${API}/pagos`, {
+      data: { turnoId: t.id, numero: "4111111111111111", vencimiento: "12/30", cvv: "123", titular: "PACIENTE" },
+      headers: { ...auth(pac), "Idempotency-Key": "d25-" + t.id },
+    });
+    expect(pago.status(), await pago.text()).toBe(201);
+    await abrirConSesion(page, request, prof);
+    await irA(page, "Mi Agenda");
+
+    const fila = page.locator("#miAgendaLista .fila").filter({ hasText: "Paciente Imprevisto" });
+    page.once("dialog", (d) => d.accept());
+    await fila.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect(toast(page, "ok", "Turno cancelado")).toBeVisible();
+    await expect(fila.locator(".badge")).toHaveText("CANCELADO");
+    await esperarAviso(request, pac, "Turno cancelado");
+    await esperarAviso(request, pac, "Te devolvimos el pago");
+    const pagos = await (await request.get(`${API}/pagos/turno/${t.id}`, { headers: auth(pac) })).json();
+    expect(pagos.map((p: { estado: string }) => p.estado)).toEqual(["REEMBOLSADO"]);
+  });
+
   test("CP-05.03 no puedo cancelar el turno de otro paciente (404) y el turno queda igual", async ({ request }) => {
     const prof = await nuevoProfesional(request);
     const duenio = await nuevoPaciente(request);
@@ -275,16 +299,14 @@ test.describe("HU-08 Teleconsulta", () => {
     expect((await request.post(`${API}/turnos/${t.id}/reservar`, { headers: auth(pac) })).ok()).toBeTruthy();
     expect((await request.post(`${API}/turnos/${t.id}/confirmar?particular=true`, { headers: auth(pac) })).ok()).toBeTruthy();
 
-    // La sala la crea un consumidor JMS: se espera a que exista para los dos.
+    // La sala la crea un consumidor JMS: se espera a que exista (el profesional la ve siempre).
     const sala = async (s: Sesion) => {
       const r = await request.get(`${API}/turnos/${t.id}/sala`, { headers: auth(s) });
       return r.ok() ? r.json() : null;
     };
-    await expect.poll(async () => (await sala(pac))?.url ?? null, { timeout: 20_000 }).not.toBeNull();
-    const delPaciente = await sala(pac);
-    const delProfesional = await sala(prof);
-    expect(delProfesional.rol).toBe("ANFITRION");
-    expect(delProfesional.url).not.toBe(delPaciente.url);
+    await expect.poll(async () => (await sala(prof))?.url ?? null, { timeout: 20_000 }).not.toBeNull();
+    // Sin pagar, el paciente no recibe el link (D-26).
+    expect((await request.get(`${API}/turnos/${t.id}/sala`, { headers: auth(pac) })).status()).toBe(402);
 
     // No se abre Jitsi de verdad: cualquier pedido fuera de localhost se responde vacío.
     await page.context().route((url) => !["localhost", "127.0.0.1"].includes(url.hostname), (r) => r.fulfill({ body: "sala" }));
@@ -292,7 +314,22 @@ test.describe("HU-08 Teleconsulta", () => {
     await abrirConSesion(page, request, pac);
     await irA(page, "Mis Citas");
     const filaPac = page.locator("#misCitasLista .fila").filter({ hasText: "Dra. Virtual E2E" });
+    await expect(filaPac).toContainText("Para entrar a la videollamada, primero pagá la consulta.");
+    await expect(filaPac.getByRole("button", { name: "Unirse a la videollamada" })).toHaveCount(0);
+
+    // Paga desde el mismo botón y recién ahí puede unirse.
+    await filaPac.getByRole("button", { name: "Pagá para unirte" }).click();
+    await filaPac.locator("[id^=btnPagar-]").click();
+    const form = filaPac.locator(".tarjeta-form");
+    await form.getByRole("button", { name: "Usar una tarjeta de prueba" }).click();
+    await form.getByRole("button", { name: /^Pagar/ }).click();
+    await expect(toast(page, "ok", "Pago aprobado")).toBeVisible();
     await expect(filaPac.getByRole("button", { name: "Unirse a la videollamada" })).toBeVisible();
+
+    const delPaciente = await sala(pac);
+    const delProfesional = await sala(prof);
+    expect(delProfesional.rol).toBe("ANFITRION");
+    expect(delProfesional.url).not.toBe(delPaciente.url);
 
     await page.evaluate(() => localStorage.clear());
     await abrirConSesion(page, request, prof);

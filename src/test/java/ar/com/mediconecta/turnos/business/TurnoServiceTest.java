@@ -373,6 +373,31 @@ class TurnoServiceTest {
         }
 
         @Test
+        void elProfesionalCancelaConMenosDe24HorasYElPacienteRecibeElAviso() {
+            Turno t = turno(EstadoTurno.CONFIRMADO, 3);
+            t.setPacienteId(PACIENTE);
+            when(turnoRepository.buscarPorId(TURNO)).thenReturn(t);
+
+            service.cancelarTurno(TURNO, true);
+
+            assertEquals(EstadoTurno.CANCELADO, t.getEstado());
+            verify(eventoPublisher).publicar(TipoEventoTurno.TURNO_CANCELADO, t, null); // aviso y devolución del pago
+        }
+
+        @Test
+        void elProfesionalNoCancelaUnTurnoQueYaEmpezo() {
+            when(turnoRepository.buscarPorId(TURNO)).thenReturn(turno(EstadoTurno.CONFIRMADO, -1));
+            assertThrows(TransicionInvalidaException.class, () -> service.cancelarTurno(TURNO, true));
+            verifyNoInteractions(eventoPublisher);
+        }
+
+        @Test
+        void elPacienteSigueSinPoderCancelarConMenosDe24Horas() {
+            when(turnoRepository.buscarPorId(TURNO)).thenReturn(turno(EstadoTurno.CONFIRMADO, 3));
+            assertThrows(TransicionInvalidaException.class, () -> service.cancelarTurno(TURNO, false));
+        }
+
+        @Test
         void unaUrgenciaSePuedeCancelarSiempre() {
             Turno t = turno(EstadoTurno.CONFIRMADO, 1);
             t.setUrgente(true);

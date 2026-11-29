@@ -19,6 +19,8 @@ public interface ITurnoService {
     /** particular = true: no usa la obra social del paciente. */
     Turno confirmarTurno(Long turnoId, boolean particular);
     void cancelarTurno(Long turnoId);
+    /** porElProfesional = true: lo cancela el profesional del turno (sin la regla de 24 horas). */
+    void cancelarTurno(Long turnoId, boolean porElProfesional);
     Turno reprogramarTurno(Long profesionalId, Long turnoId, LocalDateTime nuevaFecha);
     Turno crearTurnoDisponible(Long profesionalId, LocalDateTime fechaHora, Modalidad modalidad);
 }

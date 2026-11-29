@@ -108,11 +108,17 @@ test("CP-08.04 si la plataforma de videollamadas falla, el turno queda confirmad
   await conFalla("videollamadas.mock.fallarPedidos", "2", async () => {
     const r = await request.post(`${API}/turnos/${t.id}/confirmar?particular=true`, { headers: auth(pac) });
     expect(r.ok(), await r.text()).toBeTruthy();
-    // La cola reintenta (3 intentos, cada 2 s): al tercero la sala existe.
+    // La cola reintenta (3 intentos, cada 2 s): al tercero la sala existe. Se consulta como
+    // profesional: el paciente recibe el link recién cuando paga la consulta (D-26).
     await expect
-      .poll(async () => (await request.get(`${API}/turnos/${t.id}/sala`, { headers: auth(pac) })).status(), { timeout: 20_000 })
+      .poll(async () => (await request.get(`${API}/turnos/${t.id}/sala`, { headers: auth(prof) })).status(), { timeout: 20_000 })
       .toBe(200);
   });
+  const pago = await request.post(`${API}/pagos`, {
+    data: { turnoId: t.id, numero: "4111111111111111", vencimiento: "12/30", cvv: "123", titular: "PACIENTE" },
+    headers: { ...auth(pac), "Idempotency-Key": "cp0804-" + t.id },
+  });
+  expect(pago.status(), await pago.text()).toBe(201);
 
   await abrirConSesion(page, request, pac);
   await irA(page, "Mis Citas");

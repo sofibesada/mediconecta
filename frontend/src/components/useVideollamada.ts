@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useToast, useUsuario } from "../app/hooks";
+import { mensajeDeError } from "../api/baseQuery";
 import { useLazySalaQuery } from "../api/mediconectaApi";
 import type { Turno } from "../api/tipos";
 
@@ -25,8 +26,13 @@ export function useVideollamada() {
             : "Entrás como paciente: no hace falta iniciar sesión. Si el profesional todavía no llegó, vas a esperar unos segundos.",
           "info",
         );
-      } catch {
+      } catch (e) {
         pestana?.close();
+        if ((e as { status?: unknown })?.status === 402) {
+          // Teleconsulta sin pagar (D-26): el servidor explica qué falta.
+          toast(mensajeDeError(e), "err");
+          return;
+        }
         // La sala la crea un consumidor JMS de forma asincrónica: puede tardar unos segundos.
         toast("La sala todavía se está preparando. Probá de nuevo en unos segundos.", "info");
       }

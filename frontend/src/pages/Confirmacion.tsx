@@ -35,7 +35,9 @@ export function Confirmacion() {
           )}
           {turno.modalidad === "VIRTUAL" && (
             <p className="inline-hint" style={{ marginTop: 10 }}>
-              Es una teleconsulta: en unos segundos vas a tener el botón &quot;Unirse a la videollamada&quot; en Mis Citas.
+              {turno.importeCopago != null && turno.importeCopago > 0
+                ? <>Es una teleconsulta: pagá la consulta en Mis Citas y vas a tener el botón &quot;Unirse a la videollamada&quot;.</>
+                : <>Es una teleconsulta: en unos segundos vas a tener el botón &quot;Unirse a la videollamada&quot; en Mis Citas.</>}
             </p>
           )}
         </div>
