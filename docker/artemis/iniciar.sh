@@ -32,6 +32,11 @@ fi
 
 cp ./etc-override/broker.xml ./etc/broker.xml
 
+# Consola web: "create" la deja escuchando solo en localhost DEL CONTENEDOR, y Docker no puede
+# reenviarle el puerto 8161 (la imagen original usa --http-host 0.0.0.0). Escucha en todas las
+# interfaces del contenedor; afuera, docker-compose publica el puerto solo en 127.0.0.1.
+sed -i 's#uri="http://localhost:8161"#uri="http://0.0.0.0:8161"#' ./etc/bootstrap.xml
+
 hash() {
   "$ARTEMIS" mask --hash "$1" | sed -n 's/^result: //p'
 }
