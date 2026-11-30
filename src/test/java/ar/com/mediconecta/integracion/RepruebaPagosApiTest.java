@@ -291,6 +291,50 @@ class RepruebaPagosApiTest {
         org.junit.jupiter.api.Assertions.assertNull(con(tokenProfesional).get("/turnos/" + turno).path("pacienteId"));
     }
 
+    /**
+     * D-33: el asistente de agendamiento muestra los mismos horarios que la disponibilidad, y
+     * tampoco puede revelar al paciente de una reserva vencida. Un paciente reserva y su reserva
+     * vence; otro paciente elige al profesional en el asistente y no ve el ID ni el nombre del primero.
+     */
+    @Test
+    void rp12_elAsistenteNoMuestraAlPacienteDeUnaReservaVencida() throws Exception {
+        String otroPaciente = given().contentType(ContentType.JSON)
+                .body(Map.of("nombre", "Otro Paciente Reprueba", "email", "rp_otro_" + System.nanoTime() + "@test.local", "password", "Prueba1234"))
+                .post("/usuarios").then().statusCode(200).extract().path("token");
+        long profesionalId = ((Number) con(tokenProfesional).get("/perfil").path("id")).longValue();
+
+        // El timer libera las reservas vencidas cada minuto: solo vale la corrida en la que el
+        // primer paciente seguía en el turno antes y después de la consulta del asistente.
+        for (int intento = 1; intento <= 3; intento++) {
+            long turno = publicar();
+            con(tokenPaciente).post("/turnos/" + turno + "/reservar").then().statusCode(200);
+            sql("UPDATE turnos SET hold_expira_en = hold_expira_en - interval '20 minutes' WHERE id = " + turno);
+            boolean antes = pacienteDe(turno) != null;
+
+            String cuerpo = con(otroPaciente).body(Map.of("profesionalId", profesionalId))
+                    .put("/asistente-agendamiento/profesional").then().statusCode(200).extract().asString();
+            boolean despues = pacienteDe(turno) != null;
+            con(otroPaciente).delete("/asistente-agendamiento");
+
+            if (antes && despues) {
+                List<Map<String, Object>> horarios = io.restassured.path.json.JsonPath.from(cuerpo).getList("horarios");
+                Map<String, Object> vencido = horarios.stream().filter(h -> ((Number) h.get("id")).longValue() == turno)
+                        .findFirst().orElseThrow(() -> new AssertionError("el asistente no muestra el horario vencido: " + cuerpo));
+                org.junit.jupiter.api.Assertions.assertNull(vencido.get("pacienteId"), cuerpo);
+                org.junit.jupiter.api.Assertions.assertNull(vencido.get("pacienteNombre"), cuerpo);
+                assertTrue(!cuerpo.contains("\"pacienteId\":" + pacienteId) && !cuerpo.contains("Paciente Reprueba\""),
+                        "la respuesta del asistente revela al primer paciente: " + cuerpo);
+                return;
+            }
+        }
+        throw new AssertionError("en 3 intentos el timer liberó la reserva antes de poder consultarla");
+    }
+
+    /** Paciente que figura en el turno en la base (null si no tiene). */
+    private Object pacienteDe(long turno) {
+        return con(tokenProfesional).get("/turnos/" + turno).path("pacienteId");
+    }
+
     // ---------------------------------------------------------------- ayudas
 
     /** Prepara datos de prueba directamente en la base del sistema levantado (solo datos ficticios). */

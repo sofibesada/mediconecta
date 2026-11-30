@@ -93,15 +93,7 @@ public class TurnoResource {
         List<TurnoResponse> horarios = aResponse(turnoService.consultarDisponibilidad(profesionalId));
         // La disponibilidad es pública para cualquier paciente: incluye horarios con una reserva
         // vencida que todavía conservan al paciente anterior. No se muestra nada de él (D-30).
-        for (TurnoResponse r : horarios) {
-            r.pacienteId = null;
-            r.pacienteNombre = null;
-            r.obraSocial = null;
-            r.codigoAutorizacion = null;
-            r.importeCopago = null;
-            r.importeObraSocial = null;
-            r.pago = null;
-        }
+        horarios.forEach(TurnoResponse::sinDatosDelPaciente);
         return horarios;
     }
 

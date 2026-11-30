@@ -162,7 +162,9 @@ public class AsistenteAgendamientoResource {
         r.profesionalId = e.profesionalId;
         r.turnoRetenido = e.turnoRetenido != null ? turnoResponse(e.turnoRetenido) : null;
         if (horarios != null) {
-            r.horarios = horarios.stream().map(this::turnoResponse).collect(Collectors.toList());
+            // Los horarios libres los ve cualquier paciente: como en la disponibilidad, sin datos
+            // del paciente de una reserva vencida (D-33).
+            r.horarios = horarios.stream().map(t -> turnoResponse(t).sinDatosDelPaciente()).collect(Collectors.toList());
         }
         return r;
     }

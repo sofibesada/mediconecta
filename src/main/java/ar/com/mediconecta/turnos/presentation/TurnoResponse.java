@@ -30,6 +30,22 @@ public class TurnoResponse {
     public record PagoTurno(String estado, String marca, String ultimos4, String codigoAutorizacion, LocalDateTime pagadoEn,
                             LocalDateTime reembolsadoEn) {}
 
+    /**
+     * Para los horarios que se muestran a cualquier paciente (disponibilidad y asistente de
+     * agendamiento): un horario con una reserva vencida todavia conserva al paciente anterior,
+     * y no se muestra nada de el ni del pago (D-30, D-33).
+     */
+    public TurnoResponse sinDatosDelPaciente() {
+        pacienteId = null;
+        pacienteNombre = null;
+        obraSocial = null;
+        codigoAutorizacion = null;
+        importeCopago = null;
+        importeObraSocial = null;
+        pago = null;
+        return this;
+    }
+
     public static TurnoResponse from(Turno t, String profesionalNombre, String pacienteNombre) {
         TurnoResponse r = new TurnoResponse();
         r.id = t.getId();
